@@ -1,0 +1,42 @@
+"""Configuration chargée depuis l'environnement (préfixe AION_)."""
+
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="AION_", env_file=".env", extra="ignore")
+
+    env: str = "development"
+    database_url: str = "postgresql+asyncpg://aion_app:aion_app@localhost:5432/aion"
+    migration_database_url: str = "postgresql+asyncpg://aion_owner:aion_owner@localhost:5432/aion"
+    redis_url: str = "redis://localhost:6379/0"
+
+    jwt_secret: str = Field(default="dev-only-secret-change-me-0123456789", min_length=32)
+    jwt_algorithm: str = "HS256"
+    access_token_ttl_seconds: int = 900
+    refresh_token_ttl_days: int = 30
+    mfa_challenge_ttl_seconds: int = 300
+
+    master_key: str = ""  # obligatoire : voir .env.example
+    master_key_version: int = 1
+
+    cors_origins: str = "http://localhost:3000,http://localhost:8081"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.env == "production"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    settings = Settings()
+    if settings.is_production and settings.jwt_secret.startswith("dev-only"):
+        raise RuntimeError("AION_JWT_SECRET doit être défini en production")
+    return settings
