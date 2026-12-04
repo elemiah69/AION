@@ -1,5 +1,7 @@
 """Profil, préférences et limitation de débit."""
 
+import secrets
+
 
 async def test_update_profile(client, make_user):
     user = await make_user("Avant")
@@ -31,10 +33,11 @@ async def test_invalid_timezone_rejected(client, make_user):
 
 async def test_login_is_rate_limited_per_email(client, make_user):
     user = await make_user()
+    wrong = secrets.token_urlsafe(12)  # mauvais mot de passe aléatoire
     codes = []
     for _ in range(11):
         r = await client.post(
-            "/api/v1/auth/login", json={"email": user["email"], "password": "mauvais-mdp-123"}
+            "/api/v1/auth/login", json={"email": user["email"], "password": wrong}
         )
         codes.append(r.status_code)
     assert codes[:10] == [401] * 10
