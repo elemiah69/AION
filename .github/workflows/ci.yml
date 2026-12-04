@@ -35,6 +35,71 @@ jobs:
       - name: Tests (dont isolation entre organisations)
         run: uv run pytest -q
 
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck (paquets, Web, mobile)
+        run: pnpm -r typecheck
+      - name: Build Web
+        run: pnpm --filter @aion/web build
+      - name: Bundle mobile (Android et iOS)
+        run: pnpm --filter @aion/mobile export
+
+  api-contract:
+    # Le client TypeScript doit correspondre au schéma réel de l'API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: cd backend && uv sync --frozen && uv run python scripts/export_openapi.py ../packages/api-client/openapi.json
+      - run: pnpm api:generate
+      - name: Schéma à jour
+        run: git diff --exit-code -- packages/api-client
+
+  e2e-web:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: cd backend && uv sync --frozen
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @aion/web build
+        env:
+          AION_API_URL: http://127.0.0.1:8000
+      - run: pnpm --filter @aion/web exec playwright install --with-deps chromium
+      - name: Parcours inscription, profil, déconnexion, reconnexion
+        run: pnpm --filter @aion/web test:e2e --trace off
+
   secrets-scan:
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "AION",
+    "slug": "aion",
+    "scheme": "aion",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.aion.mobile"
+    },
+    "android": {
+      "package": "app.aion.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#14162B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": ["expo-router", "expo-secure-store"],
+    "experiments": { "typedRoutes": false }
+  }
+}

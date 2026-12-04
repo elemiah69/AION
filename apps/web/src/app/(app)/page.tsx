@@ -1,0 +1,57 @@
+import Link from "next/link";
+import { formatDate, t } from "@aion/i18n";
+import { requireMe } from "@/lib/api";
+
+export const metadata = { title: t("nav.home") };
+
+/*
+ * Tableau de bord. Les compteurs reflètent l'état réel du compte : aucun agent ni mission
+ * n'existe encore, donc ils valent zéro. Aucune donnée d'exemple n'est affichée.
+ */
+export default async function Home() {
+  const me = await requireMe("/");
+  const firstName = me.display_name.split(" ")[0] ?? me.display_name;
+  const kpis: { label: Parameters<typeof t>[0]; value: string }[] = [
+    { label: "home.activeAgents", value: "0" },
+    { label: "home.runningMissions", value: "0" },
+    { label: "home.doneToday", value: "0" },
+    { label: "home.pendingApprovals", value: "0" },
+  ];
+  return (
+    <>
+      <header className="page-head">
+        <p className="muted">{formatDate(new Date(), me.timezone)}</p>
+        <h1>{t("home.greeting", { name: firstName })}</h1>
+      </header>
+      <div className="grid grid-kpi" style={{ marginBottom: 16 }}>
+        {kpis.map((k) => (
+          <section key={k.label} className="card" aria-label={t(k.label)}>
+            <h3 className="muted">{t(k.label)}</h3>
+            <p className="kpi-value">{k.value}</p>
+          </section>
+        ))}
+      </div>
+      <div className="grid grid-2">
+        <section className="card stack">
+          <h2>{t("home.briefing")}</h2>
+          <p className="empty">{t("home.briefingEmpty")}</p>
+          <div>
+            <Link href="/connexions" className="btn btn-primary">
+              {t("home.connectCta")}
+            </Link>
+          </div>
+        </section>
+        <div className="stack">
+          <section className="card">
+            <h2>{t("home.agenda")}</h2>
+            <p className="empty">{t("home.agendaEmpty")}</p>
+          </section>
+          <section className="card">
+            <h2>{t("home.activity")}</h2>
+            <p className="empty">{t("home.activityEmpty")}</p>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}

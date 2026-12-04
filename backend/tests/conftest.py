@@ -27,6 +27,10 @@ os.environ.update(
         "AION_MIGRATION_DATABASE_URL": f"postgresql+asyncpg://aion_owner:aion_owner@{_HOST}/{DB}",
         "AION_JWT_SECRET": secrets.token_urlsafe(32),  # généré : aucun secret dans le dépôt
         "AION_MASTER_KEY": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
+        "AION_REDIS_URL": "memory://",
+        "AION_MAIL_BACKEND": "memory",
+        "AION_GOOGLE_CLIENT_IDS": "aion-test-google-client",
+        "AION_APPLE_CLIENT_IDS": "app.aion.test",
     }
 )
 
@@ -63,6 +67,15 @@ def database():
         check=True,
         env=os.environ.copy(),
     )
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _reset_state():
+    from app.core import mailer, ratelimit
+
+    ratelimit.reset_memory()
+    mailer.outbox.clear()
     yield
 
 
