@@ -7,6 +7,7 @@ Variables utiles : AION_TEST_ADMIN_URL (superutilisateur, par défaut le socket 
 import asyncio
 import base64
 import os
+import secrets
 import subprocess
 import sys
 from pathlib import Path
@@ -24,8 +25,8 @@ os.environ.update(
         "AION_ENV": "test",
         "AION_DATABASE_URL": f"postgresql+asyncpg://aion_app:aion_app@{_HOST}/{DB}",
         "AION_MIGRATION_DATABASE_URL": f"postgresql+asyncpg://aion_owner:aion_owner@{_HOST}/{DB}",
-        "AION_JWT_SECRET": "test-secret-0123456789-0123456789-abcdef",
-        "AION_MASTER_KEY": base64.urlsafe_b64encode(b"t" * 32).decode(),
+        "AION_JWT_SECRET": secrets.token_urlsafe(32),  # généré : aucun secret dans le dépôt
+        "AION_MASTER_KEY": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
     }
 )
 
