@@ -18,7 +18,7 @@ export default function Home() {
       <View style={{ flexDirection: "row", gap: spacing.sm }}>
         {kpis.map((k) => (
           <View key={k} style={{ flex: 1 }}>
-            <Card>
+            <Card style={{ flex: 1, justifyContent: "space-between" }}>
               <Text style={{ color: c.textMuted, fontSize: fontSize.xs, fontWeight: "600" }}>{t(k)}</Text>
               <Text style={{ color: c.text, fontSize: fontSize.xl, fontWeight: "700" }}>0</Text>
             </Card>

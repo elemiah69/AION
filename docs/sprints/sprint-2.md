@@ -32,6 +32,14 @@
 - Les compteurs de l'accueil valent 0 parce qu'aucun agent n'existe encore ; aucune donnée
   d'exemple n'est affichée. Les espaces non livrés indiquent leur sprint.
 
+## Aperçu navigateur de l'application mobile
+
+`pnpm --filter @aion/mobile export:demo` puis
+`python3 apps/mobile/scripts/build-preview.py apps/mobile/dist-demo apps/mobile/preview/index.html`
+produit une page autonome (Expo Web) avec `EXPO_PUBLIC_DEMO=1`. Une fausse API en mémoire
+(`src/lib/demo.ts`) remplace le serveur ; un bandeau permanent l'indique. Les builds normales
+n'utilisent jamais ce mode.
+
 ## Non vérifié ou reporté
 
 - **Google et Apple avec de vrais comptes** : non testé. Les tests utilisent des clés simulées.

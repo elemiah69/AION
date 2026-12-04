@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { fontSize, minTouchTarget, radius, spacing } from "@aion/ui-tokens";
 import { useTheme } from "@/lib/theme";
@@ -26,6 +26,12 @@ export function Title({ children }: { children: React.ReactNode }) {
 export function Muted({ children }: { children: React.ReactNode }) {
   const c = useTheme();
   return <Text style={{ color: c.textMuted, fontSize: fontSize.md, lineHeight: 21 }}>{children}</Text>;
+}
+
+/** Texte de lien (à placer dans un <Link> d'expo-router). */
+export function LinkText({ children }: { children: React.ReactNode }) {
+  const c = useTheme();
+  return <Text style={{ color: c.accent, fontSize: fontSize.md, fontWeight: "600" }}>{children}</Text>;
 }
 
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
@@ -94,10 +100,10 @@ export function Message({ error, success }: { error?: string | null; success?: s
   );
 }
 
-export function Card({ title, children }: { title?: string; children?: React.ReactNode }) {
+export function Card({ title, children, style }: { title?: string; children?: React.ReactNode; style?: ViewStyle }) {
   const c = useTheme();
   return (
-    <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm }}>
+    <View style={[{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm }, style]}>
       {title ? <Text style={{ color: c.text, fontSize: fontSize.lg, fontWeight: "600" }}>{title}</Text> : null}
       {children}
     </View>

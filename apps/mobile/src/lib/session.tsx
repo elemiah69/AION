@@ -1,6 +1,8 @@
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createApiClient, isMfaChallenge, toProblem, type Me, type MfaChallenge, type TokenPair } from "@aion/api-client";
+import { DEMO, demoFetch } from "./demo";
 
 /*
  * Session mobile : les jetons sont gardés dans le trousseau du téléphone (Keychain iOS,
@@ -19,11 +21,20 @@ interface Stored {
 type Status = "loading" | "signedOut" | "signedIn";
 export type AuthResult = { ok: true } | { ok: false; code: string } | { ok: false; mfaToken: string; code: "mfa" };
 
-const publicApi = createApiClient({ baseUrl: API_URL });
+const fetchImpl = DEMO ? demoFetch : undefined;
+const publicApi = createApiClient({ baseUrl: API_URL, fetch: fetchImpl });
+
+/** Trousseau sur iOS et Android ; en mémoire sur le Web (expo-secure-store n'y existe pas). */
+let webMemory: string | null = null;
+const store = {
+  get: () => (Platform.OS === "web" ? Promise.resolve(webMemory) : SecureStore.getItemAsync(KEY)),
+  set: (v: string) => (Platform.OS === "web" ? Promise.resolve(void (webMemory = v)) : SecureStore.setItemAsync(KEY, v)),
+  clear: () => (Platform.OS === "web" ? Promise.resolve(void (webMemory = null)) : SecureStore.deleteItemAsync(KEY)),
+};
 
 async function save(tokens: TokenPair): Promise<Stored> {
   const s = { access: tokens.access_token, refresh: tokens.refresh_token, expiresAt: Date.now() + (tokens.expires_in - 30) * 1000 };
-  await SecureStore.setItemAsync(KEY, JSON.stringify(s));
+  await store.set(JSON.stringify(s));
   return s;
 }
 
@@ -35,7 +46,7 @@ function useSessionState() {
 
   const signOutLocal = useCallback(async () => {
     stored.current = null;
-    await SecureStore.deleteItemAsync(KEY);
+    await store.clear();
     setMe(null);
     setStatus("signedOut");
   }, []);
@@ -63,7 +74,7 @@ function useSessionState() {
     return refreshing.current;
   }, [signOutLocal]);
 
-  const api = useMemo(() => createApiClient({ baseUrl: API_URL, getAccessToken: accessToken }), [accessToken]);
+  const api = useMemo(() => createApiClient({ baseUrl: API_URL, getAccessToken: accessToken, fetch: fetchImpl }), [accessToken]);
 
   const loadMe = useCallback(async () => {
     const { data, response } = await api.GET("/api/v1/me");
@@ -78,7 +89,7 @@ function useSessionState() {
 
   useEffect(() => {
     (async () => {
-      const raw = await SecureStore.getItemAsync(KEY);
+      const raw = await store.get();
       if (!raw) return setStatus("signedOut");
       stored.current = JSON.parse(raw) as Stored;
       try {

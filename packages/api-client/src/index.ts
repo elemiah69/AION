@@ -26,10 +26,12 @@ export interface ClientOptions {
   baseUrl: string;
   /** Renvoie le jeton d'accès courant (ou null si non connecté). */
   getAccessToken?: () => string | null | Promise<string | null>;
+  /** Remplace fetch (tests, aperçu de démonstration sans serveur). */
+  fetch?: (input: Request) => Promise<Response>;
 }
 
-export function createApiClient({ baseUrl, getAccessToken }: ClientOptions) {
-  const client = createClient<paths>({ baseUrl });
+export function createApiClient({ baseUrl, getAccessToken, fetch }: ClientOptions) {
+  const client = createClient<paths>(fetch ? { baseUrl, fetch } : { baseUrl });
   if (getAccessToken) {
     client.use({
       async onRequest({ request }) {

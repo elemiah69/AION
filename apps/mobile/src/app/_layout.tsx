@@ -1,8 +1,24 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { Text, View } from "react-native";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { DEMO } from "@/lib/demo";
 import { SessionProvider, useSession } from "@/lib/session";
 import { useTheme } from "@/lib/theme";
+
+/** Bandeau permanent de l'aperçu : rien n'est envoyé à un serveur. */
+function DemoBanner() {
+  const c = useTheme();
+  const insets = useSafeAreaInsets();
+  if (!DEMO) return null;
+  return (
+    <View accessibilityRole="text" style={{ backgroundColor: c.warningSoft, paddingTop: insets.top + 6, paddingBottom: 6, paddingHorizontal: 16 }}>
+      <Text style={{ color: c.warning, fontSize: 12, fontWeight: "600", textAlign: "center" }}>
+        Aperçu de démonstration : aucun serveur. Les comptes créés ici restent dans cette page et disparaissent au rechargement.
+      </Text>
+    </View>
+  );
+}
 
 function RootNavigator() {
   const { status } = useSession();
@@ -29,7 +45,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <SessionProvider>
         <StatusBar style="auto" />
-        <RootNavigator />
+        <DemoBanner />
+        <View style={{ flex: 1 }}>
+          <RootNavigator />
+        </View>
       </SessionProvider>
     </SafeAreaProvider>
   );

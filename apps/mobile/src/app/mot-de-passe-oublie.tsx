@@ -1,7 +1,7 @@
 import { Link } from "expo-router";
 import { useState } from "react";
 import { errorMessage, t } from "@aion/i18n";
-import { Button, Field, Message, Muted, Screen, Title } from "@/components/ui";
+import { Button, Field, LinkText, Message, Muted, Screen, Title } from "@/components/ui";
 import { useSession } from "@/lib/session";
 
 /** Le lien reçu par e-mail ouvre la page Web de réinitialisation. */
@@ -28,7 +28,7 @@ export default function Forgot() {
       <Field label={t("auth.email")} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
       <Button title={t("auth.forgotSubmit")} onPress={submit} loading={loading} />
       <Link href="/connexion">
-        <Muted>{t("auth.backToLogin")}</Muted>
+        <LinkText>{t("auth.backToLogin")}</LinkText>
       </Link>
     </Screen>
   );

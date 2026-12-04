@@ -1,7 +1,7 @@
 import { Link } from "expo-router";
 import { useState } from "react";
 import { errorMessage, t } from "@aion/i18n";
-import { Button, Field, Message, Muted, Screen, Title } from "@/components/ui";
+import { Button, Field, LinkText, Message, Muted, Screen, Title } from "@/components/ui";
 import { useSession } from "@/lib/session";
 
 export default function Signup() {
@@ -30,7 +30,7 @@ export default function Signup() {
       <Muted>{t("auth.passwordHint")}</Muted>
       <Button title={t("auth.signup")} onPress={submit} loading={loading} />
       <Link href="/connexion">
-        <Muted>{`${t("auth.hasAccount")} ${t("auth.login")}`}</Muted>
+        <LinkText>{`${t("auth.hasAccount")} ${t("auth.login")}`}</LinkText>
       </Link>
     </Screen>
   );

@@ -1,7 +1,7 @@
 import { Link, router } from "expo-router";
 import { useState } from "react";
 import { errorMessage, t } from "@aion/i18n";
-import { Button, Field, Message, Muted, Screen, Title } from "@/components/ui";
+import { Button, Field, LinkText, Message, Muted, Screen, Title } from "@/components/ui";
 import { useSession } from "@/lib/session";
 
 export default function Login() {
@@ -30,10 +30,10 @@ export default function Login() {
       <Field label={t("auth.password")} value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" textContentType="password" />
       <Button title={t("auth.login")} onPress={submit} loading={loading} />
       <Link href="/mot-de-passe-oublie">
-        <Muted>{t("auth.forgot")}</Muted>
+        <LinkText>{t("auth.forgot")}</LinkText>
       </Link>
       <Link href="/inscription">
-        <Muted>{`${t("auth.noAccount")} ${t("auth.signup")}`}</Muted>
+        <LinkText>{`${t("auth.noAccount")} ${t("auth.signup")}`}</LinkText>
       </Link>
     </Screen>
   );
