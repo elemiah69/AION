@@ -25,7 +25,7 @@ test("inscription, profil, déconnexion puis reconnexion", async ({ page, contex
 
   await page.getByRole("link", { name: "Paramètres" }).click();
   await page.getByLabel("Ton nom").fill("Awa Modifiée");
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Profil enregistré.");
 
   await page.getByRole("link", { name: "Agenda" }).click();
@@ -63,4 +63,28 @@ test("un accès expiré est renouvelé par le cookie de rafraîchissement", asyn
   const after = (await context.cookies()).find((c) => c.name === "aion_rt")?.value;
   expect(after).toBeTruthy();
   expect(after).not.toBe(before);
+});
+
+test("réglages IA : budget et clé d'un fournisseur", async ({ page }) => {
+  await page.goto("/inscription");
+  await page.getByLabel("Ton nom").fill("Nadia");
+  await page.getByLabel("Adresse e-mail").fill(`e2e-ai-${Date.now()}@example.com`);
+  await page.getByLabel("Mot de passe").fill("un-mot-de-passe-solide");
+  await page.getByRole("button", { name: "Créer un compte" }).click();
+  await expect(page.getByRole("heading", { name: "Bonjour Nadia" })).toBeVisible();
+  await expect(page.getByLabel("Crédits IA du mois")).toContainText("0,00 $ / 5,00 $");
+
+  await page.getByRole("link", { name: "Paramètres" }).click();
+  await expect(page.getByText("Dépensé ce mois : 0,00 $ sur 5,00 $")).toBeVisible();
+
+  await page.getByLabel("Budget mensuel (USD)").fill("12");
+  await page.getByRole("button", { name: "Enregistrer les réglages IA" }).click();
+  await expect(page.getByText("Réglages IA enregistrés.")).toBeVisible();
+  await expect(page.getByText("Dépensé ce mois : 0,00 $ sur 12,00 $")).toBeVisible();
+
+  await page.getByLabel("OpenAI : Colle la clé API").fill("sk-test-e2e-0000000000000000-WXYZ");
+  await page.getByLabel("OpenAI : Colle la clé API").locator("..").getByRole("button", { name: "Enregistrer la clé" }).click();
+  await expect(page.getByText("Ta clé (…WXYZ)")).toBeVisible();
+  // La clé complète n'apparaît jamais dans la page
+  expect(await page.content()).not.toContain("sk-test-e2e-0000000000000000-WXYZ");
 });
