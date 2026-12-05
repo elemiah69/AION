@@ -32,9 +32,8 @@ export default function Login() {
       <Link href="/mot-de-passe-oublie">
         <LinkText>{t("auth.forgot")}</LinkText>
       </Link>
-      <Link href="/inscription">
-        <LinkText>{`${t("auth.noAccount")} ${t("auth.signup")}`}</LinkText>
-      </Link>
+      <Muted>{t("auth.noAccount")}</Muted>
+      <Button title={t("auth.signup")} variant="ghost" onPress={() => router.push("/inscription")} />
     </Screen>
   );
 }
