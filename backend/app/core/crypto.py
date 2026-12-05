@@ -1,8 +1,8 @@
 """Chiffrement AES-256-GCM des secrets stockés en base.
 
 Format stocké : "v<version>:<base64(nonce|ciphertext)>". La version permet la rotation de clé.
-Au sprint 3, les secrets d'organisation passeront par une clé de données par organisation
-(chiffrement par enveloppe) ; la clé maîtresse ne chiffrera plus que ces clés de données.
+Les secrets d'organisation passent par une clé de données par organisation
+(chiffrement par enveloppe, voir plus bas) ; la clé maîtresse ne chiffre que ces clés de données.
 """
 
 import base64
@@ -36,3 +36,36 @@ def decrypt(token: str, aad: bytes = b"") -> str:
     prefix, _, payload = token.partition(":")
     raw = base64.urlsafe_b64decode(payload)
     return AESGCM(_key(int(prefix[1:]))).decrypt(raw[:12], raw[12:], aad).decode()
+
+
+# --- Chiffrement par enveloppe -------------------------------------------------------------
+# Chaque organisation a sa propre clé de données (32 octets aléatoires). Cette clé est stockée
+# chiffrée par la clé maîtresse ; les secrets de l'organisation sont chiffrés par la clé de
+# données. Changer la clé maîtresse ne demande donc de rechiffrer que les clés de données.
+
+_DATA_PREFIX = "d1:"
+
+
+def new_data_key() -> bytes:
+    return AESGCM.generate_key(bit_length=256)
+
+
+def wrap_data_key(key: bytes, org_id: str) -> str:
+    return encrypt(base64.urlsafe_b64encode(key).decode(), aad=f"org-key:{org_id}".encode())
+
+
+def unwrap_data_key(token: str, org_id: str) -> bytes:
+    return base64.urlsafe_b64decode(decrypt(token, aad=f"org-key:{org_id}".encode()))
+
+
+def encrypt_with(key: bytes, plaintext: str, aad: bytes = b"") -> str:
+    nonce = os.urandom(12)
+    ct = AESGCM(key).encrypt(nonce, plaintext.encode(), aad)
+    return _DATA_PREFIX + base64.urlsafe_b64encode(nonce + ct).decode()
+
+
+def decrypt_with(key: bytes, token: str, aad: bytes = b"") -> str:
+    if not token.startswith(_DATA_PREFIX):
+        raise ValueError("Format de secret inconnu")
+    raw = base64.urlsafe_b64decode(token[len(_DATA_PREFIX) :])
+    return AESGCM(key).decrypt(raw[:12], raw[12:], aad).decode()
