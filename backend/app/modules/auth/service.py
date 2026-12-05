@@ -11,6 +11,7 @@ from uuid_utils.compat import uuid7
 from app.core import crypto
 from app.core.config import get_settings
 from app.core.errors import AppError, Conflict, InvalidCredentials, NotAuthenticated
+from app.core.mailer import send_email
 from app.core.security import (
     create_access_token,
     create_mfa_challenge,
@@ -25,7 +26,15 @@ from app.core.security import (
 )
 from app.db.session import set_tenant_context
 from app.modules.audit import service as audit
-from app.modules.auth.models import MfaFactor, Session, User, UserProfile
+from app.modules.auth.models import (
+    AuthIdentity,
+    MfaFactor,
+    PasswordResetToken,
+    Session,
+    User,
+    UserProfile,
+)
+from app.modules.auth.oidc import ExternalIdentity, OidcInvalid
 from app.modules.auth.schemas import MfaChallenge, TokenPair
 from app.modules.organizations.models import ROLE_ORG_ADMIN, Organization, OrganizationMember
 
@@ -77,19 +86,27 @@ async def _open_session(
     )
 
 
-async def signup(
+async def _create_account(
     session: AsyncSession,
     email: str,
-    password: str,
+    password_hash: str | None,
     display_name: str,
-    device: str | None = None,
-    ip: str | None = None,
-) -> TokenPair:
+    ip: str | None,
+    email_verified: bool = False,
+) -> tuple[UUID, OrganizationMember]:
+    """Crée l'utilisateur, son profil et son organisation personnelle (rôle administrateur)."""
     user_id, org_id = uuid7(), uuid7()
     await set_tenant_context(session, user_id, org_id)
     try:
         async with session.begin_nested():
-            session.add(User(id=user_id, email=email, password_hash=hash_password(password)))
+            session.add(
+                User(
+                    id=user_id,
+                    email=email,
+                    password_hash=password_hash,
+                    email_verified_at=_now() if email_verified else None,
+                )
+            )
             await session.flush()
     except IntegrityError as exc:
         raise Conflict("Un compte existe déjà avec cette adresse e-mail") from exc
@@ -101,6 +118,20 @@ async def signup(
     await session.flush()
     await audit.record(
         session, organization_id=org_id, actor_id=user_id, action="auth.signup", ip=ip
+    )
+    return user_id, member
+
+
+async def signup(
+    session: AsyncSession,
+    email: str,
+    password: str,
+    display_name: str,
+    device: str | None = None,
+    ip: str | None = None,
+) -> TokenPair:
+    user_id, member = await _create_account(
+        session, email, hash_password(password), display_name, ip
     )
     return await _open_session(session, user_id, member, device, ip)
 
@@ -236,3 +267,123 @@ async def confirm_mfa(session: AsyncSession, user_id: UUID, org_id: UUID, code: 
         raise MfaInvalid()
     factor.confirmed_at = _now()
     await audit.record(session, organization_id=org_id, actor_id=user_id, action="auth.mfa_enabled")
+
+
+# ---- Connexion Google et Apple ------------------------------------------------------------
+
+
+async def oauth_login(
+    session: AsyncSession,
+    identity: ExternalIdentity,
+    device: str | None = None,
+    ip: str | None = None,
+) -> TokenPair | MfaChallenge:
+    """Connecte (ou inscrit) un utilisateur à partir d'une identité externe vérifiée.
+
+    Un compte existant n'est relié par e-mail que si le fournisseur certifie l'adresse :
+    sinon quelqu'un pourrait prendre le contrôle d'un compte avec une adresse non vérifiée.
+    """
+    user_id = await session.scalar(
+        text("SELECT auth_find_identity(:p, :s)"),
+        {"p": identity.provider, "s": identity.subject},
+    )
+    if user_id is None:
+        if not identity.email or not identity.email_verified:
+            raise OidcInvalid("Le fournisseur n'a pas confirmé l'adresse e-mail")
+        row = (
+            await session.execute(
+                text("SELECT id, status FROM auth_find_user(:e)"), {"e": identity.email}
+            )
+        ).first()
+        if row is not None:
+            if row.status != "active":
+                raise InvalidCredentials("Ce compte n'est pas actif")
+            user_id = row.id
+            await set_tenant_context(session, user_id, None)
+        else:
+            name = identity.name or identity.email.split("@")[0]
+            user_id, _ = await _create_account(
+                session, identity.email, None, name[:120], ip, email_verified=True
+            )
+        session.add(
+            AuthIdentity(
+                user_id=user_id, provider=identity.provider, provider_subject=identity.subject
+            )
+        )
+        await session.flush()
+    else:
+        await set_tenant_context(session, user_id, None)
+    if await _mfa_factor(session, user_id, confirmed=True):
+        # La MFA reste exigée même via Google ou Apple
+        return MfaChallenge(mfa_token=create_mfa_challenge(user_id))
+    return await _complete_login(session, user_id, device, ip)
+
+
+# ---- Mot de passe oublié ------------------------------------------------------------------
+
+
+async def request_password_reset(session: AsyncSession, email: str, ip: str | None) -> None:
+    """Envoie un lien si le compte existe. La réponse est identique dans tous les cas."""
+    row = (
+        await session.execute(text("SELECT id, status FROM auth_find_user(:e)"), {"e": email})
+    ).first()
+    if row is None or row.status != "active":
+        return
+    settings = get_settings()
+    token = new_refresh_token()
+    await set_tenant_context(session, row.id, None)
+    session.add(
+        PasswordResetToken(
+            user_id=row.id,
+            token_hash=hash_token(token),
+            expires_at=_now() + timedelta(minutes=settings.password_reset_ttl_minutes),
+        )
+    )
+    await session.flush()
+    link = f"{settings.web_app_url}/reinitialiser-mot-de-passe?jeton={token}"
+    await send_email(
+        email,
+        "Réinitialisation de ton mot de passe AION",
+        "Bonjour,\n\nPour choisir un nouveau mot de passe, ouvre ce lien "
+        f"(valable {settings.password_reset_ttl_minutes} minutes) :\n{link}\n\n"
+        "Si tu n'es pas à l'origine de cette demande, ignore cet e-mail.",
+    )
+
+
+async def reset_password(session: AsyncSession, token: str, new_password: str) -> None:
+    row = (
+        await session.execute(
+            text("SELECT * FROM auth_find_reset_token(:h)"), {"h": hash_token(token)}
+        )
+    ).first()
+    if row is None or row.used_at is not None or row.expires_at <= _now():
+        raise ResetTokenInvalid()
+    await set_tenant_context(session, row.user_id, None)
+    used = await session.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.id == row.id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=_now())
+    )
+    if used.rowcount != 1:
+        raise ResetTokenInvalid()
+    await session.execute(
+        update(User).where(User.id == row.user_id).values(password_hash=hash_password(new_password))
+    )
+    # Toutes les sessions ouvertes sont coupées : un éventuel intrus est déconnecté
+    await session.execute(
+        update(Session)
+        .where(Session.user_id == row.user_id, Session.revoked_at.is_(None))
+        .values(revoked_at=_now())
+    )
+    member = await _membership(session, row.user_id)
+    await set_tenant_context(session, row.user_id, member.organization_id)
+    await audit.record(
+        session,
+        organization_id=member.organization_id,
+        actor_id=row.user_id,
+        action="auth.password_reset",
+    )
+
+
+class ResetTokenInvalid(AppError):
+    status, code, title = 400, "reset_token_invalid", "Lien invalide ou expiré"

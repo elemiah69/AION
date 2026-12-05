@@ -10,14 +10,15 @@ Le dossier de conception (architecture, schéma de base, plan du MVP, coûts) es
 
 | Sprint | Contenu | État |
 | --- | --- | --- |
-| 1. Fondations | Backend FastAPI, PostgreSQL avec RLS, migrations, authentification, MFA, audit, CI | En cours de revue |
-| 2. Interfaces de base | Web, mobile, design system, connexion Google et Apple | À venir |
+| 1. Fondations | Backend FastAPI, PostgreSQL avec RLS, migrations, authentification, MFA, audit, CI | Terminé |
+| 2. Interfaces de base | Web, mobile, design system, mot de passe oublié, connexion Google et Apple | En cours de revue |
+| 3. Passerelle IA | Fournisseurs IA côté serveur, quotas, coûts | À venir |
 
-Ce qui fonctionne et a été testé est listé dans [`docs/sprints/sprint-1.md`](docs/sprints/sprint-1.md).
+Ce qui fonctionne et a été testé est listé dans [`docs/sprints/`](docs/sprints/), sprint par sprint.
 
 ## Démarrer en local
 
-Prérequis : Docker, Python 3.12+ et [uv](https://docs.astral.sh/uv/).
+Prérequis : Docker, Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22 et pnpm 10.
 
 ```bash
 cp .env.example .env                        # puis remplacer chaque valeur
@@ -28,20 +29,35 @@ uv run alembic upgrade head
 uv run uvicorn app.main:app --reload        # API sur http://localhost:8000, doc sur /docs
 ```
 
+Interfaces (dans un autre terminal, à la racine) :
+
+```bash
+pnpm install
+cp apps/web/.env.example apps/web/.env.local
+pnpm --filter @aion/web dev                 # http://localhost:3000
+cp apps/mobile/.env.example apps/mobile/.env
+pnpm --filter @aion/mobile start            # QR code pour Expo Go
+```
+
+Après un changement d'API : `cd backend && uv run python scripts/export_openapi.py
+../packages/api-client/openapi.json`, puis `pnpm api:generate`.
+
 ## Tests
 
 ```bash
 cd backend
 uv run pytest -q          # nécessite un PostgreSQL local (voir AION_TEST_ADMIN_URL)
 uv run ruff check .
+cd .. && pnpm -r typecheck
+pnpm --filter @aion/web build && pnpm --filter @aion/web test:e2e   # lance l'API sur une base aion_e2e
 ```
 
 ## Structure
 
 ```text
 backend/        API FastAPI, migrations Alembic, tests
-apps/           mobile (Expo), web et admin (Next.js) — sprint 2
-packages/       client API, design tokens, i18n — sprint 2
+apps/           mobile (Expo) et web (Next.js) ; admin au sprint 8
+packages/       client API typé, design tokens, textes (i18n)
 infra/          Docker, Compose, rôles PostgreSQL
 docs/           architecture, décisions (ADR), comptes rendus de sprint
 ```

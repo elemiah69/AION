@@ -1,0 +1,7 @@
+.expo/
+dist/
+expo-env.d.ts
+ios/
+android/
+dist-demo/
+preview/

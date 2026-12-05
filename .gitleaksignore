@@ -1,3 +1,5 @@
 # Faux positif : valeur factice de test, remplacée par un secret généré à l'exécution
 # dans le commit suivant (49e90c3). Ce n'est pas une vraie clé.
 473ceb1229a26ed5153b8d016c4bd6b32534506b:backend/tests/conftest.py:generic-api-key:27
+# Mauvais mot de passe fictif d'un test (remplacé par une valeur aléatoire depuis)
+5605cea071bd486307d107f9e13109592ff8cca8:backend/tests/test_profile_ratelimit.py:generic-api-key:37

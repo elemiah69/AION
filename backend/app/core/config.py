@@ -25,9 +25,29 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:3000,http://localhost:8081"
 
+    # Adresse publique de l'application Web (liens envoyés par e-mail)
+    web_app_url: str = "http://localhost:3000"
+    password_reset_ttl_minutes: int = 30
+
+    mail_backend: str = "console"  # memory | console | smtp
+    mail_from: str = "AION <no-reply@localhost>"
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = False
+
+    # Identifiants OAuth acceptés comme audience des jetons d'identité (séparés par des virgules)
+    google_client_ids: str = ""
+    apple_client_ids: str = ""
+
+    @staticmethod
+    def _split(value: str) -> list[str]:
+        return [v.strip() for v in value.split(",") if v.strip()]
+
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        return self._split(self.cors_origins)
 
     @property
     def is_production(self) -> bool:
