@@ -107,6 +107,7 @@ export const fr = {
   "error.provider_bad_request": "Le fournisseur a refusé la requête.",
   "error.provider_unreachable": "Le fournisseur IA est injoignable.",
   "error.not_found": "Élément introuvable.",
+  "error.demo_mode": "Aperçu de démonstration : cette fonction a besoin du serveur AION.",
   "agents.title": "Mes agents",
   "agents.subtitle": "Tes agents spécialisés. Les 12 agents préconfigurés sont modifiables.",
   "agents.new": "Créer un agent",

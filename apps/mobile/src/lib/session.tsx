@@ -2,6 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createApiClient, isMfaChallenge, toProblem, type Me, type MfaChallenge, type TokenPair } from "@aion/api-client";
+import { fetch as expoFetch } from "expo/fetch";
 import { DEMO, demoFetch } from "./demo";
 
 /*
@@ -123,10 +124,30 @@ function useSessionState() {
     [finish],
   );
 
+  /** Requête dont la réponse arrive en flux (réponses de l'assistant). Sur iOS et Android,
+   * expo/fetch lit le corps au fil de l'eau, ce que le fetch de React Native ne sait pas faire. */
+  const streamPost = useCallback(
+    async (path: string, body: unknown, signal?: AbortSignal): Promise<Response> => {
+      const token = await accessToken();
+      const init = {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+        signal,
+      };
+      const url = `${API_URL}${path}`;
+      if (DEMO) return demoFetch(new Request(url, init));
+      if (Platform.OS === "web") return fetch(url, init);
+      return (await expoFetch(url, init)) as unknown as Response;
+    },
+    [accessToken],
+  );
+
   return {
     status,
     me,
     api,
+    streamPost,
     reloadMe: loadMe,
     login: (email: string, password: string) =>
       run(() => publicApi.POST("/api/v1/auth/login", { body: { email, password } })),
