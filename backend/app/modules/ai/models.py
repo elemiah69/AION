@@ -71,6 +71,12 @@ class AiUsage(IdMixin, Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False)
     error_code: Mapped[str | None] = mapped_column(String(40))
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # chat | routing | agent_builder : à quoi a servi l'appel
+    purpose: Mapped[str] = mapped_column(String(20), nullable=False, default="chat")
+    agent_id: Mapped[UUID | None] = mapped_column(ForeignKey("agents.id", ondelete="SET NULL"))
+    conversation_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("conversations.id", ondelete="SET NULL")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
     )

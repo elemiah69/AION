@@ -1,5 +1,6 @@
 """Importe tous les modèles pour qu'Alembic et SQLAlchemy connaissent chaque table."""
 
+from app.modules.agents.models import Agent, AgentInstruction, Conversation, Message
 from app.modules.ai.models import AiProviderKey, AiSettings, AiUsage
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import (
@@ -13,6 +14,10 @@ from app.modules.auth.models import (
 from app.modules.organizations.models import Organization, OrganizationMember, PlatformAdmin
 
 __all__ = [
+    "Agent",
+    "AgentInstruction",
+    "Conversation",
+    "Message",
     "AiProviderKey",
     "AiSettings",
     "AiUsage",
