@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatDate, t } from "@aion/i18n";
-import { requireMe } from "@/lib/api";
+import { requireMe, serverApi } from "@/lib/api";
 
 export const metadata = { title: t("nav.home") };
 
@@ -10,12 +10,15 @@ export const metadata = { title: t("nav.home") };
  */
 export default async function Home() {
   const me = await requireMe("/");
+  const usage = (await (await serverApi()).GET("/api/v1/ai/usage")).data;
+  const money = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
   const firstName = me.display_name.split(" ")[0] ?? me.display_name;
   const kpis: { label: Parameters<typeof t>[0]; value: string }[] = [
     { label: "home.activeAgents", value: "0" },
     { label: "home.runningMissions", value: "0" },
     { label: "home.doneToday", value: "0" },
     { label: "home.pendingApprovals", value: "0" },
+    ...(usage ? [{ label: "home.aiCredits" as const, value: `${money(usage.spent_usd)} / ${money(usage.budget_usd)}` }] : []),
   ];
   return (
     <>

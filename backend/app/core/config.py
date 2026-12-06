@@ -41,6 +41,14 @@ class Settings(BaseSettings):
     google_client_ids: str = ""
     apple_client_ids: str = ""
 
+    # Clés des fournisseurs d'IA de la plateforme (serveur uniquement, jamais exposées).
+    # Une organisation peut aussi enregistrer sa propre clé ; elle est alors prioritaire.
+    anthropic_api_key: str = ""
+    openai_api_key: str = ""
+    mistral_api_key: str = ""
+    # Budget IA mensuel par défaut d'une organisation, en dollars US
+    ai_default_monthly_budget_usd: float = 5.0
+
     @staticmethod
     def _split(value: str) -> list[str]:
         return [v.strip() for v in value.split(",") if v.strip()]

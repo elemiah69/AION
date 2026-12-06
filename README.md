@@ -11,8 +11,9 @@ Le dossier de conception (architecture, schéma de base, plan du MVP, coûts) es
 | Sprint | Contenu | État |
 | --- | --- | --- |
 | 1. Fondations | Backend FastAPI, PostgreSQL avec RLS, migrations, authentification, MFA, audit, CI | Terminé |
-| 2. Interfaces de base | Web, mobile, design system, mot de passe oublié, connexion Google et Apple | En cours de revue |
-| 3. Passerelle IA | Fournisseurs IA côté serveur, quotas, coûts | À venir |
+| 2. Interfaces de base | Web, mobile, design system, mot de passe oublié, connexion Google et Apple | Terminé |
+| 3. Passerelle IA | Fournisseurs IA côté serveur, quotas, coûts | En cours de revue |
+| 4. Agents et assistant | Discussion avec l'assistant, premiers agents | À venir |
 
 Ce qui fonctionne et a été testé est listé dans [`docs/sprints/`](docs/sprints/), sprint par sprint.
 
