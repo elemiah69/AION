@@ -55,3 +55,12 @@ export function toProblem(error: unknown, status: number): ApiProblem {
     detail: e.detail ?? "",
   };
 }
+
+export { readSse, splitSse, type ChatEvent } from "./sse";
+export type Agent = components["schemas"]["AgentOut"];
+export type AgentDraft = components["schemas"]["AgentDraft"];
+export type AgentTemplate = components["schemas"]["TemplateOut"];
+export type Conversation = components["schemas"]["ConversationOut"];
+export type ConversationDetail = components["schemas"]["ConversationDetail"];
+export type ChatMessage = components["schemas"]["MessageOut"];
+export type AiModel = components["schemas"]["ModelOut"];
