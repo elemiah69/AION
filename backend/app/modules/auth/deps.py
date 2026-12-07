@@ -65,4 +65,7 @@ def require_org_admin(principal: Annotated[Principal, Depends(get_principal)]) -
 
 
 CurrentPrincipal = Annotated[Principal, Depends(get_principal)]
-TenantSession = Annotated[AsyncSession, Depends(get_tenant_session)]
+# scope="function" : la transaction est validée AVANT l'envoi de la réponse. Sinon le client
+# peut recevoir sa réponse (par ex. un jeton) et refaire une requête avant que les données ne
+# soient enregistrées (« Session révoquée » juste après une connexion).
+TenantSession = Annotated[AsyncSession, Depends(get_tenant_session, scope="function")]
