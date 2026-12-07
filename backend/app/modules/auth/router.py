@@ -32,7 +32,8 @@ from app.modules.auth.schemas import (
 from app.modules.organizations.models import Organization
 
 router = APIRouter(prefix="/api/v1", tags=["auth"])
-PublicSession = Annotated[AsyncSession, Depends(get_session)]
+# Validée avant l'envoi de la réponse : le jeton renvoyé est utilisable immédiatement.
+PublicSession = Annotated[AsyncSession, Depends(get_session, scope="function")]
 
 # Limites par fenêtre de 15 minutes
 _WINDOW = 900
