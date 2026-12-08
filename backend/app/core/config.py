@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     # Budget IA mensuel par défaut d'une organisation, en dollars US
     ai_default_monthly_budget_usd: float = 5.0
 
+    # Adresses autorisées à créer un compte, séparées par des virgules (vide = tout le monde).
+    # Sert à réserver une instance de test en ligne à quelques personnes.
+    signup_allowed_emails: str = ""
+
     @staticmethod
     def _split(value: str) -> list[str]:
         return [v.strip() for v in value.split(",") if v.strip()]
@@ -56,6 +60,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return self._split(self.cors_origins)
+
+    @property
+    def signup_allowed_email_set(self) -> set[str]:
+        return {e.lower() for e in self._split(self.signup_allowed_emails)}
 
     @property
     def is_production(self) -> bool:

@@ -39,6 +39,10 @@ from app.modules.auth.schemas import MfaChallenge, TokenPair
 from app.modules.organizations.models import ROLE_ORG_ADMIN, Organization, OrganizationMember
 
 
+class SignupClosed(AppError):
+    status, code, title = 403, "signup_closed", "Inscriptions fermées"
+
+
 class MfaInvalid(AppError):
     status, code, title = 401, "mfa_invalid", "Code de vérification invalide"
 
@@ -95,6 +99,9 @@ async def _create_account(
     email_verified: bool = False,
 ) -> tuple[UUID, OrganizationMember]:
     """Crée l'utilisateur, son profil et son organisation personnelle (rôle administrateur)."""
+    allowed = get_settings().signup_allowed_email_set
+    if allowed and email.strip().lower() not in allowed:
+        raise SignupClosed("Instance réservée : cette adresse ne peut pas créer de compte")
     user_id, org_id = uuid7(), uuid7()
     await set_tenant_context(session, user_id, org_id)
     try:

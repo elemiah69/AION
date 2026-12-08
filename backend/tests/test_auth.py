@@ -1,5 +1,7 @@
 """Inscription, connexion, rafraîchissement, déconnexion, MFA (scénario 1 côté API)."""
 
+import secrets
+
 import pyotp
 
 
@@ -115,3 +117,21 @@ async def test_mfa_setup_then_login_requires_code(client, make_user):
         "/api/v1/me", headers={"Authorization": f"Bearer {verified.json()['access_token']}"}
     )
     assert me.json()["mfa_enabled"] is True
+
+
+async def test_signup_allowlist_blocks_other_addresses(client, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "signup_allowed_emails", "Invite@Exemple.org, autre@x.io")
+    password = secrets.token_urlsafe(16)
+    refused = await client.post(
+        "/api/v1/auth/signup",
+        json={"email": "intrus@exemple.org", "password": password, "display_name": "Intrus"},
+    )
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["code"] == "signup_closed"
+    accepted = await client.post(
+        "/api/v1/auth/signup",
+        json={"email": "invite@exemple.org", "password": password, "display_name": "Invité"},
+    )
+    assert accepted.status_code == 201, accepted.text
