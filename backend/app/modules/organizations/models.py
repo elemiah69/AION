@@ -1,8 +1,9 @@
 """Organisations (tenants), membres et administrateurs de la plateforme."""
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdMixin, TimestampMixin
@@ -19,6 +20,8 @@ class Organization(IdMixin, TimestampMixin, Base):
     region: Mapped[str] = mapped_column(String(20), default="eu", server_default="eu")
     # Clé de données de l'organisation, chiffrée par la clé maîtresse (utilisée dès le sprint 3)
     data_key_encrypted: Mapped[str | None] = mapped_column(Text)
+    # Date d'installation des agents préconfigurés (une seule fois par organisation)
+    agents_seeded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (CheckConstraint("type IN ('personal', 'team')", name="org_type"),)
 

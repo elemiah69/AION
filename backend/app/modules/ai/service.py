@@ -113,9 +113,25 @@ async def month_spent(session: AsyncSession, org_id: UUID) -> int:
     return int(total or 0)
 
 
-async def plan_chat(session: AsyncSession, org_id: UUID, model_id: str | None) -> list[Candidate]:
+async def agent_month_spent(session: AsyncSession, agent_id: UUID) -> int:
+    total = await session.scalar(
+        select(func.coalesce(func.sum(AiUsage.cost_micros), 0)).where(
+            AiUsage.agent_id == agent_id, AiUsage.created_at >= month_start()
+        )
+    )
+    return int(total or 0)
+
+
+async def plan_chat(
+    session: AsyncSession,
+    org_id: UUID,
+    model_id: str | None,
+    *,
+    agent_id: UUID | None = None,
+    agent_budget_micros: int | None = None,
+) -> list[Candidate]:
     """Liste ordonnée des modèles à essayer (le demandé, puis les replis possibles).
-    Lève une erreur si le budget est atteint ou si aucun fournisseur n'est utilisable."""
+    Lève une erreur si un budget est atteint ou si aucun fournisseur n'est utilisable."""
     settings = await get_ai_settings(session, org_id)
     model = catalog.BY_ID.get(model_id or settings.default_model)
     if model is None:
@@ -124,6 +140,12 @@ async def plan_chat(session: AsyncSession, org_id: UUID, model_id: str | None) -
         raise BudgetExceeded(
             "Le budget IA de ce mois est atteint. Un administrateur peut le relever."
         )
+    if (
+        agent_id is not None
+        and agent_budget_micros is not None
+        and await agent_month_spent(session, agent_id) >= agent_budget_micros
+    ):
+        raise BudgetExceeded("Le budget de cet agent pour ce mois est atteint.")
     own = await org_keys(session, org_id)
     data_key: bytes | None = None
 
@@ -151,8 +173,17 @@ async def plan_chat(session: AsyncSession, org_id: UUID, model_id: str | None) -
     return candidates
 
 
-def _sse(event: str, data: dict) -> str:
+def sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+@dataclass(frozen=True)
+class UsageContext:
+    """Imputation d'un appel : à quoi il sert, pour quel agent et quelle conversation."""
+
+    purpose: str = "chat"  # chat | routing | agent_builder
+    agent_id: UUID | None = None
+    conversation_id: UUID | None = None
 
 
 async def _record(user_id: UUID, org_id: UUID, rows: list[AiUsage]) -> None:
@@ -166,6 +197,86 @@ async def _record(user_id: UUID, org_id: UUID, rows: list[AiUsage]) -> None:
         await session.commit()
 
 
+async def run_chat(
+    user_id: UUID,
+    org_id: UUID,
+    candidates: list[Candidate],
+    system: str | None,
+    messages: list[dict],
+    max_tokens: int,
+    context: UsageContext | None = None,
+) -> AsyncIterator[tuple[str, dict]]:
+    """Événements : start, delta*, fallback?, done | error. Le repli n'a lieu que si le
+    fournisseur échoue avant d'avoir produit du texte, et seulement pour une erreur passagère.
+    La consommation est enregistrée à la fin, même si le client se déconnecte."""
+    ctx = context or UsageContext()
+    usage_rows: list[AiUsage] = []
+
+    def usage(cand: Candidate, started: float, **fields) -> AiUsage:
+        return AiUsage(
+            organization_id=org_id,
+            user_id=user_id,
+            provider=cand.model.provider,
+            model=cand.model.id,
+            key_source=cand.key_source,
+            purpose=ctx.purpose,
+            agent_id=ctx.agent_id,
+            conversation_id=ctx.conversation_id,
+            latency_ms=int((time.monotonic() - started) * 1000),
+            **fields,
+        )
+
+    try:
+        for index, cand in enumerate(candidates):
+            m = cand.model
+            req = providers.ChatRequest(m.id, system, messages, max_tokens)
+            started = time.monotonic()
+            emitted = False
+            yield "start", {"model": m.id, "provider": m.provider}
+            try:
+                async for event in providers.stream(m.provider, cand.api_key, req):
+                    if isinstance(event, providers.TextDelta):
+                        emitted = True
+                        yield "delta", {"text": event.text}
+                    else:
+                        cost = catalog.cost_micros(m, event.input_tokens, event.output_tokens)
+                        refused = event.stop_reason == "refusal"
+                        usage_rows.append(
+                            usage(
+                                cand,
+                                started,
+                                input_tokens=event.input_tokens,
+                                output_tokens=event.output_tokens,
+                                cost_micros=cost,
+                                status="refused" if refused else "ok",
+                            )
+                        )
+                        yield (
+                            "done",
+                            {
+                                "model": m.id,
+                                "served_model": event.served_model,
+                                "input_tokens": event.input_tokens,
+                                "output_tokens": event.output_tokens,
+                                "cost_usd": cost / 1_000_000,
+                                "cost_micros": cost,
+                                "stop_reason": event.stop_reason,
+                            },
+                        )
+                return
+            except providers.ProviderError as exc:
+                usage_rows.append(usage(cand, started, status="error", error_code=exc.code))
+                log.warning("ai_provider_error", provider=m.provider, model=m.id, code=exc.code)
+                nxt = candidates[index + 1] if index + 1 < len(candidates) else None
+                if exc.retryable and not emitted and nxt:
+                    yield "fallback", {"from": m.id, "to": nxt.model.id, "reason": exc.code}
+                    continue
+                yield "error", {"code": exc.code, "message": str(exc)}
+                return
+    finally:
+        await _record(user_id, org_id, usage_rows)
+
+
 async def stream_chat(
     user_id: UUID,
     org_id: UUID,
@@ -174,69 +285,41 @@ async def stream_chat(
     messages: list[dict],
     max_tokens: int,
 ) -> AsyncIterator[str]:
-    """Flux SSE : start, delta*, fallback?, done | error. Le repli n'a lieu que si le fournisseur
-    échoue avant d'avoir produit du texte, et seulement pour une erreur passagère."""
-    usage_rows: list[AiUsage] = []
-    try:
-        for index, cand in enumerate(candidates):
-            m = cand.model
-            req = providers.ChatRequest(m.id, system, messages, max_tokens)
-            started = time.monotonic()
-            emitted = False
-            yield _sse("start", {"model": m.id, "provider": m.provider})
-            try:
-                async for event in providers.stream(m.provider, cand.api_key, req):
-                    if isinstance(event, providers.TextDelta):
-                        emitted = True
-                        yield _sse("delta", {"text": event.text})
-                    else:
-                        cost = catalog.cost_micros(m, event.input_tokens, event.output_tokens)
-                        refused = event.stop_reason == "refusal"
-                        usage_rows.append(
-                            AiUsage(
-                                organization_id=org_id,
-                                user_id=user_id,
-                                provider=m.provider,
-                                model=m.id,
-                                key_source=cand.key_source,
-                                input_tokens=event.input_tokens,
-                                output_tokens=event.output_tokens,
-                                cost_micros=cost,
-                                status="refused" if refused else "ok",
-                                latency_ms=int((time.monotonic() - started) * 1000),
-                            )
-                        )
-                        yield _sse(
-                            "done",
-                            {
-                                "model": m.id,
-                                "served_model": event.served_model,
-                                "input_tokens": event.input_tokens,
-                                "output_tokens": event.output_tokens,
-                                "cost_usd": cost / 1_000_000,
-                                "stop_reason": event.stop_reason,
-                            },
-                        )
-                return
-            except providers.ProviderError as exc:
-                usage_rows.append(
-                    AiUsage(
-                        organization_id=org_id,
-                        user_id=user_id,
-                        provider=m.provider,
-                        model=m.id,
-                        key_source=cand.key_source,
-                        status="error",
-                        error_code=exc.code,
-                        latency_ms=int((time.monotonic() - started) * 1000),
-                    )
-                )
-                log.warning("ai_provider_error", provider=m.provider, model=m.id, code=exc.code)
-                nxt = candidates[index + 1] if index + 1 < len(candidates) else None
-                if exc.retryable and not emitted and nxt:
-                    yield _sse("fallback", {"from": m.id, "to": nxt.model.id, "reason": exc.code})
-                    continue
-                yield _sse("error", {"code": exc.code, "message": str(exc)})
-                return
-    finally:
-        await _record(user_id, org_id, usage_rows)
+    """Même flux que run_chat, au format Server-Sent Events."""
+    async for name, data in run_chat(user_id, org_id, candidates, system, messages, max_tokens):
+        data.pop("cost_micros", None)
+        yield sse(name, data)
+
+
+class ProviderFailed(AppError):
+    status, code, title = 502, "ai_provider_error", "Le fournisseur IA n'a pas répondu"
+
+
+@dataclass(frozen=True)
+class Completion:
+    text: str
+    model: str
+    cost_micros: int
+
+
+async def complete(
+    user_id: UUID,
+    org_id: UUID,
+    candidates: list[Candidate],
+    system: str | None,
+    messages: list[dict],
+    max_tokens: int,
+    context: UsageContext,
+) -> Completion:
+    """Appel sans flux (usage interne : choix d'agent, constructeur d'agent)."""
+    parts: list[str] = []
+    async for name, data in run_chat(
+        user_id, org_id, candidates, system, messages, max_tokens, context
+    ):
+        if name == "delta":
+            parts.append(data["text"])
+        elif name == "done":
+            return Completion("".join(parts), data["model"], data["cost_micros"])
+        elif name == "error":
+            raise ProviderFailed(data["message"])
+    raise ProviderFailed()

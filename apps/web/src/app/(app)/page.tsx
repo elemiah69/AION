@@ -5,16 +5,19 @@ import { requireMe, serverApi } from "@/lib/api";
 export const metadata = { title: t("nav.home") };
 
 /*
- * Tableau de bord. Les compteurs reflètent l'état réel du compte : aucun agent ni mission
- * n'existe encore, donc ils valent zéro. Aucune donnée d'exemple n'est affichée.
+ * Tableau de bord. Les compteurs reflètent l'état réel du compte : les missions arrivent au sprint 6
+ * et valent donc zéro. Aucune donnée d'exemple n'est affichée.
  */
 export default async function Home() {
   const me = await requireMe("/");
-  const usage = (await (await serverApi()).GET("/api/v1/ai/usage")).data;
+  const api = await serverApi();
+  const [usageRes, agentsRes] = await Promise.all([api.GET("/api/v1/ai/usage"), api.GET("/api/v1/agents")]);
+  const usage = usageRes.data;
+  const activeAgents = (agentsRes.data ?? []).filter((a) => a.is_active).length;
   const money = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
   const firstName = me.display_name.split(" ")[0] ?? me.display_name;
   const kpis: { label: Parameters<typeof t>[0]; value: string }[] = [
-    { label: "home.activeAgents", value: "0" },
+    { label: "home.activeAgents", value: String(activeAgents) },
     { label: "home.runningMissions", value: "0" },
     { label: "home.doneToday", value: "0" },
     { label: "home.pendingApprovals", value: "0" },

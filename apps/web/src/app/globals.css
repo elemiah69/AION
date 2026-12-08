@@ -12,8 +12,8 @@ p{margin:0}
 .field{display:flex;flex-direction:column;gap:6px}
 .field label{font-weight:500;font-size:13px}
 .field small{color:var(--aion-text-muted);font-size:12px}
-input,select{font:inherit;color:inherit;background:var(--aion-surface);border:1px solid var(--aion-border);border-radius:12px;padding:0 14px;min-height:44px;width:100%}
-input:focus,select:focus{border-color:var(--aion-accent);outline:none;box-shadow:0 0 0 3px var(--aion-accent-soft)}
+input,select,textarea{font:inherit;color:inherit;background:var(--aion-surface);border:1px solid var(--aion-border);border-radius:12px;padding:0 14px;min-height:44px;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--aion-accent);outline:none;box-shadow:0 0 0 3px var(--aion-accent-soft)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid transparent;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
 .btn-primary{background:var(--aion-accent);color:var(--aion-on-accent)}
 .btn-primary:hover{background:var(--aion-accent-hover);color:var(--aion-on-accent)}
@@ -58,3 +58,20 @@ input:focus,select:focus{border-color:var(--aion-accent);outline:none;box-shadow
 .badge{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--aion-surface-muted);color:var(--aion-text-muted)}
 .badge-ok{background:var(--aion-success-soft);color:var(--aion-success)}
 @media (max-width:860px){.shell{grid-template-columns:1fr}.sidebar{position:static;height:auto;flex-direction:row;flex-wrap:wrap}.sidebar .brand{width:100%}.sidebar-foot{width:100%}.content{padding:20px}.grid-2{grid-template-columns:1fr}}
+textarea{padding:10px 14px;resize:vertical;line-height:1.5}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+/* Assistant */
+.chat{display:grid;grid-template-columns:260px 1fr;gap:16px;min-height:calc(100vh - 64px)}
+.chat-list{display:flex;flex-direction:column;gap:4px;overflow:auto}
+.chat-list a{display:block;padding:10px 12px;border-radius:10px;color:var(--aion-text);text-decoration:none;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-list a[aria-current=page],.chat-list a:hover{background:var(--aion-surface-muted)}
+.chat-main{display:flex;flex-direction:column;min-height:0}
+.chat-thread{flex:1;display:flex;flex-direction:column;gap:14px;overflow:auto;padding:4px 2px 16px}
+.bubble{max-width:760px;padding:12px 16px;border-radius:16px;white-space:pre-wrap;line-height:1.55;font-size:15px}
+.bubble-user{align-self:flex-end;background:var(--aion-accent);color:var(--aion-on-accent);border-bottom-right-radius:4px}
+.bubble-assistant{align-self:flex-start;background:var(--aion-surface);border:1px solid var(--aion-border);border-bottom-left-radius:4px}
+.bubble-error{border-color:var(--aion-danger);color:var(--aion-danger)}
+.bubble-meta{font-size:12px;color:var(--aion-text-muted);margin-bottom:6px;display:flex;gap:6px;align-items:center}
+.chat-composer{display:flex;gap:8px;align-items:flex-end;border-top:1px solid var(--aion-border);padding-top:12px}
+.chat-composer textarea{min-height:48px;max-height:200px}
+@media (max-width:900px){.chat{grid-template-columns:1fr}.chat-list{max-height:160px}}
