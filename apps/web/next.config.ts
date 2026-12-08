@@ -1,8 +1,16 @@
+import path from "node:path";
 import type { NextConfig } from "next";
+
+// NEXT_OUTPUT=standalone : serveur autonome pour l'image Docker de test en ligne
+const standalone = process.env.NEXT_OUTPUT === "standalone";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@aion/api-client", "@aion/i18n", "@aion/ui-tokens"],
   poweredByHeader: false,
+  ...(standalone && {
+    output: "standalone" as const,
+    outputFileTracingRoot: path.resolve(process.cwd(), "../.."),
+  }),
   async headers() {
     return [
       {

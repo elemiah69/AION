@@ -1,0 +1,44 @@
+# Version de test en ligne d'AION sur Render (offre gratuite, sans carte bancaire).
+# Mode d'emploi : docs/deploiement-test.md
+#
+# Un seul service : l'image contient l'API et le site Web (infra/docker/cloud.Dockerfile).
+# Les secrets techniques sont générés par Render ; seules la clé Anthropic et la liste des
+# adresses invitées sont demandées à la création (jamais dans le dépôt).
+services:
+  - type: web
+    name: aion
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./infra/docker/cloud.Dockerfile
+    dockerContext: .
+    envVars:
+      - key: AION_ENV
+        value: production
+      - key: AION_DATABASE_ADMIN_URL
+        fromDatabase:
+          name: aion-db
+          property: connectionString
+      - key: AION_APP_DB_PASSWORD
+        generateValue: true
+      - key: AION_JWT_SECRET
+        generateValue: true
+      - key: AION_MASTER_KEY
+        generateValue: true
+      - key: AION_REDIS_URL
+        value: memory://
+      - key: AION_AI_DEFAULT_MONTHLY_BUDGET_USD
+        value: "5"
+      # Demandées dans le formulaire Render à la création :
+      - key: AION_ANTHROPIC_API_KEY
+        sync: false
+      - key: AION_SIGNUP_ALLOWED_EMAILS
+        sync: false
+
+databases:
+  - name: aion-db
+    plan: free
+    region: frankfurt
+    databaseName: aion
+    user: aion_owner
+    postgresMajorVersion: "16"
