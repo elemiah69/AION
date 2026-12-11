@@ -93,6 +93,7 @@ export const fr = {
   "error.network": "Impossible de joindre le serveur.",
   "error.invalid_credentials": "Adresse e-mail ou mot de passe incorrect.",
   "error.conflict": "Un compte existe déjà avec cette adresse e-mail.",
+  "error.signup_closed": "Cette version de test est réservée : ton adresse e-mail n'est pas sur la liste des invités.",
   "error.too_many_requests": "Trop de tentatives. Réessaie dans quelques minutes.",
   "error.validation_error": "Vérifie les champs du formulaire.",
   "error.mfa_invalid": "Code incorrect.",

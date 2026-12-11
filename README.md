@@ -18,6 +18,11 @@ Le dossier de conception (architecture, schéma de base, plan du MVP, coûts) es
 
 Ce qui fonctionne et a été testé est listé dans [`docs/sprints/`](docs/sprints/), sprint par sprint.
 
+## Tester en ligne
+
+Une version de test peut être mise en ligne gratuitement sur Render, sans terminal :
+voir [`docs/deploiement-test.md`](docs/deploiement-test.md).
+
 ## Démarrer en local
 
 Prérequis : Docker, Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22 et pnpm 10.
