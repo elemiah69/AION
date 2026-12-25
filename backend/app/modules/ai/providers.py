@@ -7,7 +7,7 @@ jamais envoyée au navigateur ni à l'application mobile.
 
 import json
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import anthropic
 import httpx
@@ -24,12 +24,31 @@ class TextDelta:
     text: str
 
 
+@dataclass(frozen=True)
+class ToolSpec:
+    """Outil proposé au modèle, dans un format neutre."""
+
+    name: str
+    description: str
+    schema: dict
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    args: dict | None  # None : paramètres illisibles
+
+
 @dataclass
 class Final:
     input_tokens: int
     output_tokens: int
-    stop_reason: str  # end_turn | max_tokens | refusal | ...
+    stop_reason: str  # end_turn | max_tokens | refusal | tool_use | ...
     served_model: str
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    # Message de l'assistant au format du fournisseur, à renvoyer avec les résultats d'outils
+    assistant_message: dict | None = None
 
 
 Event = TextDelta | Final
@@ -47,8 +66,10 @@ class ProviderError(Exception):
 class ChatRequest:
     model: str
     system: str | None
-    messages: list[dict]  # [{"role": "user"|"assistant", "content": str}]
+    messages: list[dict]  # {"role": "user"|"assistant", "content": str}, puis tours d'outils
     max_tokens: int
+    tools: tuple[ToolSpec, ...] = ()
+    allow_tools: bool = True  # False : les outils restent déclarés, mais le modèle doit conclure
 
 
 # --- Anthropic ----------------------------------------------------------------------------
@@ -65,6 +86,12 @@ async def stream_anthropic(api_key: str, req: ChatRequest) -> AsyncIterator[Even
     params: dict = {"model": req.model, "max_tokens": req.max_tokens, "messages": req.messages}
     if req.system:
         params["system"] = req.system
+    if req.tools:
+        params["tools"] = [
+            {"name": t.name, "description": t.description, "input_schema": t.schema}
+            for t in req.tools
+        ]
+        params["tool_choice"] = {"type": "auto" if req.allow_tools else "none"}
     try:
         if req.model in _SERVER_FALLBACK_MODELS:
             ctx = client.beta.messages.stream(
@@ -81,6 +108,7 @@ async def stream_anthropic(api_key: str, req: ChatRequest) -> AsyncIterator[Even
             final.usage.output_tokens or 0,
             final.stop_reason or "end_turn",
             final.model or req.model,
+            *_anthropic_tools(final),
         )
     except anthropic.AuthenticationError as exc:
         raise ProviderError("provider_auth", "Clé Anthropic refusée", False) from exc
@@ -99,10 +127,60 @@ async def stream_anthropic(api_key: str, req: ChatRequest) -> AsyncIterator[Even
         await client.close()
 
 
+def _anthropic_tools(final) -> tuple[list[ToolCall], dict | None]:
+    """Appels d'outils et message à renvoyer tel quel (blocs de réflexion compris)."""
+    if final.stop_reason != "tool_use":  # tout autre arrêt peut laisser un appel incomplet
+        return [], None
+    content = list(final.content)
+    # Après un repli en cours de réponse, les blocs internes du modèle qui a refusé ne sont pas
+    # renvoyés ; le bloc « fallback » garde sa place.
+    last = max((i for i, b in enumerate(content) if b.type == "fallback"), default=-1)
+    dropped = {"thinking", "redacted_thinking", "tool_use"}
+    content = [b for i, b in enumerate(content) if i >= last or b.type not in dropped]
+    calls = [
+        ToolCall(b.id, b.name, b.input if isinstance(b.input, dict) else None)
+        for b in content
+        if b.type == "tool_use"
+    ]
+    return calls, {"role": "assistant", "content": content}
+
+
+def tool_result_messages(provider: str, results: list[tuple[ToolCall, str, bool]]) -> list[dict]:
+    """Résultats d'outils (appel, contenu, erreur) au format du fournisseur."""
+    if provider == "anthropic":
+        return [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": call.id,
+                        "content": content,
+                        "is_error": is_error,
+                    }
+                    for call, content, is_error in results
+                ],
+            }
+        ]
+    return [
+        {
+            "role": "tool",
+            "tool_call_id": call.id,
+            "content": f"Erreur : {content}" if is_error else content,
+        }
+        for call, content, is_error in results
+    ]
+
+
 # --- OpenAI et Mistral (Chat Completions) -------------------------------------------------
 
 BASE_URLS = {"openai": "https://api.openai.com/v1", "mistral": "https://api.mistral.ai/v1"}
-_FINISH = {"stop": "end_turn", "length": "max_tokens", "content_filter": "refusal"}
+_FINISH = {
+    "stop": "end_turn",
+    "length": "max_tokens",
+    "content_filter": "refusal",
+    "tool_calls": "tool_use",
+}
 
 
 async def stream_chat_completions(
@@ -115,7 +193,22 @@ async def stream_chat_completions(
         body["stream_options"] = {"include_usage": True}
     else:
         body["max_tokens"] = req.max_tokens
+    if req.tools:
+        body["tools"] = [
+            {
+                "type": "function",
+                "function": {
+                    "name": t.name,
+                    "description": t.description,
+                    "parameters": t.schema,
+                },
+            }
+            for t in req.tools
+        ]
+        body["tool_choice"] = "auto" if req.allow_tools else "none"
     name = "OpenAI" if provider == "openai" else "Mistral"
+    text_parts: list[str] = []
+    pending: dict[int, dict[str, str]] = {}  # appels d'outils reçus par morceaux
     usage: dict | None = None
     finish = "end_turn"
     served = req.model
@@ -143,9 +236,19 @@ async def stream_chat_completions(
                     if chunk.get("usage"):
                         usage = chunk["usage"]
                     for choice in chunk.get("choices") or []:
-                        text = (choice.get("delta") or {}).get("content")
+                        delta = choice.get("delta") or {}
+                        text = delta.get("content")
                         if text:
+                            text_parts.append(text)
                             yield TextDelta(text)
+                        for i, part in enumerate(delta.get("tool_calls") or []):
+                            call = pending.setdefault(
+                                part.get("index", i), {"id": "", "name": "", "arguments": ""}
+                            )
+                            function = part.get("function") or {}
+                            call["id"] = part.get("id") or call["id"]
+                            call["name"] = function.get("name") or call["name"]
+                            call["arguments"] += function.get("arguments") or ""
                         if choice.get("finish_reason"):
                             finish = _FINISH.get(choice["finish_reason"], choice["finish_reason"])
     except httpx.HTTPError as exc:
@@ -158,7 +261,35 @@ async def stream_chat_completions(
         int(usage.get("completion_tokens") or 0),
         finish,
         served,
+        *_chat_completion_tools(finish, "".join(text_parts), [pending[i] for i in sorted(pending)]),
     )
+
+
+def _chat_completion_tools(
+    finish: str, text: str, raw: list[dict[str, str]]
+) -> tuple[list[ToolCall], dict | None]:
+    if finish != "tool_use" or not raw:
+        return [], None
+    calls = []
+    for c in raw:
+        try:
+            args = json.loads(c["arguments"] or "{}")
+        except json.JSONDecodeError:
+            args = None
+        calls.append(ToolCall(c["id"], c["name"], args if isinstance(args, dict) else None))
+    message = {
+        "role": "assistant",
+        "content": text or None,
+        "tool_calls": [
+            {
+                "id": c["id"],
+                "type": "function",
+                "function": {"name": c["name"], "arguments": c["arguments"] or "{}"},
+            }
+            for c in raw
+        ],
+    }
+    return calls, message
 
 
 def _http_error(name: str, status: int) -> ProviderError:

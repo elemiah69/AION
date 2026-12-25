@@ -18,9 +18,11 @@ from app.modules.agents import templates
 from app.modules.agents.models import Agent, Conversation, Message
 from app.modules.ai import catalog
 from app.modules.ai import service as ai
+from app.modules.connectors.tools import GoogleTools
 
 HISTORY_LIMIT = 40  # messages renvoyés au modèle à chaque tour
 MAX_ANSWER_TOKENS = 4096
+MAX_ANSWER_TOKENS_WITH_TOOLS = 8192  # la réflexion sur les données lues compte aussi
 
 
 async def get_conversation(session: AsyncSession, conversation_id: UUID) -> Conversation:
@@ -153,6 +155,7 @@ class Turn:
     candidates: list[ai.Candidate]
     system: str
     history: list[dict]
+    tools: GoogleTools | None = None
 
 
 async def _save_answer(turn: Turn, message: Message) -> None:
@@ -170,7 +173,7 @@ def agent_payload(agent: Agent) -> dict:
 
 
 async def stream_answer(turn: Turn) -> AsyncIterator[str]:
-    """Flux SSE : agent, start, delta*, fallback?, done (avec message_id) | error.
+    """Flux SSE : agent, start, tool*, delta*, fallback?, done (avec message_id) | error.
     La réponse est enregistrée à la fin, même partielle si le client se déconnecte."""
     message_id = uuid7()
     parts: list[str] = []
@@ -187,8 +190,9 @@ async def stream_answer(turn: Turn) -> AsyncIterator[str]:
             turn.candidates,
             turn.system,
             turn.history,
-            MAX_ANSWER_TOKENS,
+            MAX_ANSWER_TOKENS_WITH_TOOLS if turn.tools else MAX_ANSWER_TOKENS,
             ai.UsageContext("chat", agent.id, turn.conversation_id),
+            turn.tools,
         ):
             if name == "delta":
                 parts.append(data["text"])

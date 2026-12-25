@@ -10,6 +10,8 @@ export AION_JWT_SECRET="$(python3 -c 'import secrets;print(secrets.token_urlsafe
 export AION_MASTER_KEY="$(python3 -c 'import base64,secrets;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')"
 export AION_REDIS_URL=memory://
 export AION_MAIL_BACKEND=memory
+export AION_GOOGLE_OAUTH_CLIENT_ID=client-e2e
+export AION_GOOGLE_OAUTH_CLIENT_SECRET=factice
 uv run python scripts/prepare_db.py aion_e2e
 uv run python -m alembic upgrade head
 exec uv run uvicorn app.main:app --host 127.0.0.1 --port 8000

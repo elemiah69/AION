@@ -34,6 +34,12 @@ services:
         sync: false
       - key: AION_SIGNUP_ALLOWED_EMAILS
         sync: false
+      # Facultatives : connexion Google (docs/connecter-google.md). Render ne les demande pas si
+      # le service existe déjà : les ajouter à la main dans « Environment ».
+      - key: AION_GOOGLE_OAUTH_CLIENT_ID
+        sync: false
+      - key: AION_GOOGLE_OAUTH_CLIENT_SECRET
+        sync: false
 
 databases:
   - name: aion-db

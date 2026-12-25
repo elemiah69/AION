@@ -15,7 +15,7 @@ test("inscription, profil, déconnexion puis reconnexion", async ({ page, contex
   await page.getByRole("button", { name: "Créer un compte" }).click();
 
   await expect(page.getByRole("heading", { name: "Bonjour Awa" })).toBeVisible();
-  await expect(page.getByText("Ton briefing apparaîtra ici")).toBeVisible();
+  await expect(page.getByText("Connecte ton compte Google")).toBeVisible();
 
   // Les jetons ne sont pas lisibles par le JavaScript de la page.
   expect(await page.evaluate(() => document.cookie)).not.toContain("aion_");
@@ -29,7 +29,7 @@ test("inscription, profil, déconnexion puis reconnexion", async ({ page, contex
   await expect(page.getByRole("status")).toHaveText("Profil enregistré.");
 
   await page.getByRole("link", { name: "Agenda" }).click();
-  await expect(page.getByText("Cet espace arrive au sprint 5 du MVP.")).toBeVisible();
+  await expect(page.getByText("Aucun agenda connecté.")).toBeVisible();
 
   await page.getByRole("button", { name: "Se déconnecter" }).click();
   await expect(page).toHaveURL(/\/connexion$/);

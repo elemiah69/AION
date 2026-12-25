@@ -456,9 +456,84 @@ export interface paths {
         /**
          * Send Message
          * @description Envoie un message et reçoit la réponse en flux (Server-Sent Events) : `agent` (agent
-         *     qui répond), `start`, `delta`, `fallback`, `done` ou `error`.
+         *     qui répond), `start`, `tool` (outil consulté), `delta`, `fallback`, `done` ou `error`.
          */
         post: operations["send_message_api_v1_conversations__conversation_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Google Connection */
+        get: operations["google_connection_api_v1_connections_google_get"];
+        put?: never;
+        post?: never;
+        /** Disconnect */
+        delete: operations["disconnect_api_v1_connections_google_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start
+         * @description Adresse de la page d'autorisation de Google (lecture seule de l'agenda et des e-mails).
+         */
+        post: operations["start_api_v1_connections_google_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Callback */
+        post: operations["callback_api_v1_connections_google_callback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendar Events
+         * @description Rendez-vous d'aujourd'hui et des jours suivants, dans le fuseau de l'utilisateur.
+         */
+        get: operations["calendar_events_api_v1_calendar_events_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -486,6 +561,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgendaOut */
+        AgendaOut: {
+            /** Timezone */
+            timezone: string;
+            /** Events */
+            events: components["schemas"]["EventOut"][];
+            /** Truncated */
+            truncated: boolean;
+        };
         /** AgentCreate */
         AgentCreate: {
             /** Name */
@@ -654,6 +738,11 @@ export interface components {
              */
             created_at: string;
         };
+        /** AuthorizationOut */
+        AuthorizationOut: {
+            /** Authorization Url */
+            authorization_url: string;
+        };
         /** ChatIn */
         ChatIn: {
             /** Messages */
@@ -751,6 +840,60 @@ export interface components {
         DraftIn: {
             /** Description */
             description: string;
+        };
+        /** EventOut */
+        EventOut: {
+            /** Title */
+            title: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** All Day */
+            all_day: boolean;
+            /** Calendar */
+            calendar: string;
+            /** Location */
+            location: string;
+            /** Link */
+            link: string;
+        };
+        /** GoogleCallbackIn */
+        GoogleCallbackIn: {
+            /** State */
+            state: string;
+            /** Code */
+            code: string;
+        };
+        /** GoogleConnectionOut */
+        GoogleConnectionOut: {
+            /** Configured */
+            configured: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "disconnected" | "active" | "expired";
+            /** Email */
+            email?: string | null;
+            /**
+             * Calendar
+             * @default false
+             */
+            calendar: boolean;
+            /**
+             * Gmail
+             * @default false
+             */
+            gmail: boolean;
+            /** Connected At */
+            connected_at?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2097,6 +2240,128 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    google_connection_api_v1_connections_google_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleConnectionOut"];
+                };
+            };
+        };
+    };
+    disconnect_api_v1_connections_google_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    start_api_v1_connections_google_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizationOut"];
+                };
+            };
+        };
+    };
+    callback_api_v1_connections_google_callback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleCallbackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calendar_events_api_v1_calendar_events_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgendaOut"];
                 };
             };
             /** @description Validation Error */

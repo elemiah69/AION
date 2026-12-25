@@ -1,10 +1,13 @@
 """Passerelle IA : choix du modèle et de la clé, budget, appel en flux, repli, consommation."""
 
+import asyncio
 import json
 import time
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Protocol
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -197,6 +200,29 @@ async def _record(user_id: UUID, org_id: UUID, rows: list[AiUsage]) -> None:
         await session.commit()
 
 
+class Toolset(Protocol):
+    """Outils mis à disposition du modèle pendant une réponse."""
+
+    specs: tuple[providers.ToolSpec, ...]
+
+    async def run(self, name: str, args: dict) -> tuple[str, bool]: ...
+
+
+MAX_TOOL_ROUNDS = 6  # au-delà, le modèle doit conclure avec ce qu'il a lu
+
+
+async def _run_tools(
+    toolset: Toolset, calls: list[providers.ToolCall]
+) -> list[tuple[providers.ToolCall, str, bool]]:
+    async def one(call: providers.ToolCall):
+        if call.args is None:
+            return call, "Paramètres illisibles : recommence avec un JSON valide", True
+        content, is_error = await toolset.run(call.name, call.args)
+        return call, content, is_error
+
+    return list(await asyncio.gather(*(one(c) for c in calls)))
+
+
 async def run_chat(
     user_id: UUID,
     org_id: UUID,
@@ -205,12 +231,15 @@ async def run_chat(
     messages: list[dict],
     max_tokens: int,
     context: UsageContext | None = None,
+    toolset: Toolset | None = None,
 ) -> AsyncIterator[tuple[str, dict]]:
-    """Événements : start, delta*, fallback?, done | error. Le repli n'a lieu que si le
+    """Événements : start, tool*, delta*, fallback?, done | error. Le repli n'a lieu que si le
     fournisseur échoue avant d'avoir produit du texte, et seulement pour une erreur passagère.
+    Avec des outils, le modèle est rappelé tant qu'il en demande ; `done` donne les totaux.
     La consommation est enregistrée à la fin, même si le client se déconnecte."""
     ctx = context or UsageContext()
     usage_rows: list[AiUsage] = []
+    specs = toolset.specs if toolset else ()
 
     def usage(cand: Candidate, started: float, **fields) -> AiUsage:
         return AiUsage(
@@ -229,40 +258,65 @@ async def run_chat(
     try:
         for index, cand in enumerate(candidates):
             m = cand.model
-            req = providers.ChatRequest(m.id, system, messages, max_tokens)
+            turns = list(messages)
             started = time.monotonic()
             emitted = False
             yield "start", {"model": m.id, "provider": m.provider}
             try:
-                async for event in providers.stream(m.provider, cand.api_key, req):
-                    if isinstance(event, providers.TextDelta):
-                        emitted = True
-                        yield "delta", {"text": event.text}
-                    else:
-                        cost = catalog.cost_micros(m, event.input_tokens, event.output_tokens)
-                        refused = event.stop_reason == "refusal"
-                        usage_rows.append(
-                            usage(
-                                cand,
-                                started,
-                                input_tokens=event.input_tokens,
-                                output_tokens=event.output_tokens,
-                                cost_micros=cost,
-                                status="refused" if refused else "ok",
-                            )
+                for round_ in range(MAX_TOOL_ROUNDS + 1):
+                    started = time.monotonic()
+                    req = providers.ChatRequest(
+                        m.id, system, turns, max_tokens, specs, round_ < MAX_TOOL_ROUNDS
+                    )
+                    final: providers.Final | None = None
+                    separate = emitted  # le texte repris après un outil forme un paragraphe
+                    async for event in providers.stream(m.provider, cand.api_key, req):
+                        if isinstance(event, providers.TextDelta):
+                            emitted = True
+                            text = f"\n\n{event.text}" if separate else event.text
+                            separate = False
+                            yield "delta", {"text": text}
+                        else:
+                            final = event
+                    if final is None:
+                        raise providers.ProviderError("provider_error", "Réponse vide", True)
+                    refused = final.stop_reason == "refusal"
+                    usage_rows.append(
+                        usage(
+                            cand,
+                            started,
+                            input_tokens=final.input_tokens,
+                            output_tokens=final.output_tokens,
+                            cost_micros=catalog.cost_micros(
+                                m, final.input_tokens, final.output_tokens
+                            ),
+                            status="refused" if refused else "ok",
                         )
-                        yield (
-                            "done",
-                            {
-                                "model": m.id,
-                                "served_model": event.served_model,
-                                "input_tokens": event.input_tokens,
-                                "output_tokens": event.output_tokens,
-                                "cost_usd": cost / 1_000_000,
-                                "cost_micros": cost,
-                                "stop_reason": event.stop_reason,
-                            },
-                        )
+                    )
+                    if not (toolset and final.tool_calls and final.assistant_message):
+                        break
+                    for name in dict.fromkeys(c.name for c in final.tool_calls):
+                        yield "tool", {"name": name}
+                    results = await _run_tools(toolset, final.tool_calls)
+                    turns = [
+                        *turns,
+                        final.assistant_message,
+                        *providers.tool_result_messages(m.provider, results),
+                    ]
+                mine = [r for r in usage_rows if r.model == m.id and r.status != "error"]
+                cost = sum(r.cost_micros for r in mine)
+                yield (
+                    "done",
+                    {
+                        "model": m.id,
+                        "served_model": final.served_model,
+                        "input_tokens": sum(r.input_tokens for r in mine),
+                        "output_tokens": sum(r.output_tokens for r in mine),
+                        "cost_usd": cost / 1_000_000,
+                        "cost_micros": cost,
+                        "stop_reason": final.stop_reason,
+                    },
+                )
                 return
             except providers.ProviderError as exc:
                 usage_rows.append(usage(cand, started, status="error", error_code=exc.code))
@@ -313,13 +367,14 @@ async def complete(
 ) -> Completion:
     """Appel sans flux (usage interne : choix d'agent, constructeur d'agent)."""
     parts: list[str] = []
-    async for name, data in run_chat(
-        user_id, org_id, candidates, system, messages, max_tokens, context
-    ):
-        if name == "delta":
-            parts.append(data["text"])
-        elif name == "done":
-            return Completion("".join(parts), data["model"], data["cost_micros"])
-        elif name == "error":
-            raise ProviderFailed(data["message"])
+    events = run_chat(user_id, org_id, candidates, system, messages, max_tokens, context)
+    # aclosing : la consommation est enregistrée avant de rendre la main, pas plus tard
+    async with aclosing(events):
+        async for name, data in events:
+            if name == "delta":
+                parts.append(data["text"])
+            elif name == "done":
+                return Completion("".join(parts), data["model"], data["cost_micros"])
+            elif name == "error":
+                raise ProviderFailed(data["message"])
     raise ProviderFailed()

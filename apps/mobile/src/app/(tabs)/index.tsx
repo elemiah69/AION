@@ -40,7 +40,7 @@ export default function Home() {
         <Muted>{t("home.briefingEmpty")}</Muted>
       </Card>
       <Card title={t("home.agenda")}>
-        <Muted>{t("home.agendaEmpty")}</Muted>
+        <Muted>{t("connections.mobileHint")}</Muted>
       </Card>
     </Screen>
   );

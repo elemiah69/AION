@@ -83,6 +83,8 @@ export default function ConversationScreen() {
         if (ev.event === "agent") {
           patchLast((b) => ({ ...b, agent: `${ev.data.avatar} ${ev.data.name}` }));
           setStatus(t("assistant.thinking", { agent: ev.data.name }));
+        } else if (ev.event === "tool") {
+          setStatus(t(ev.data.name === "consulter_agenda" ? "assistant.readingCalendar" : "assistant.readingMail"));
         } else if (ev.event === "delta") {
           patchLast((b) => ({ ...b, content: b.content + ev.data.text }));
         } else if (ev.event === "fallback") {

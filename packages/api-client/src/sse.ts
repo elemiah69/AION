@@ -3,6 +3,7 @@
 export type ChatEvent =
   | { event: "agent"; data: { id: string; name: string; avatar: string; auto: boolean; reason: string } }
   | { event: "start"; data: { model: string; provider: string } }
+  | { event: "tool"; data: { name: string } }
   | { event: "delta"; data: { text: string } }
   | { event: "fallback"; data: { from: string; to: string; reason: string } }
   | {

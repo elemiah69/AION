@@ -178,11 +178,12 @@ async def update_instructions(
     return await _add_instructions(session, agent, content, user_id)
 
 
-def system_prompt(agent: Agent, instructions: str) -> str:
+def system_prompt(agent: Agent, instructions: str, access: str | None = None) -> str:
+    """`access` décrit les comptes connectés ; sans lui, l'agent sait qu'il n'en a aucun."""
     role = f"Ton rôle : {agent.name}"
     if agent.domain:
         role += f" (domaine : {agent.domain})"
-    return f"{templates.PLATFORM_RULES}\n\n{role}.\n\n{instructions}"
+    return f"{templates.platform_rules(access)}\n\n{role}.\n\n{instructions}"
 
 
 # --- Constructeur en langage naturel -------------------------------------------------------

@@ -32,6 +32,7 @@ from app.modules.agents.schemas import (
 from app.modules.ai import service as ai
 from app.modules.audit import service as audit
 from app.modules.auth.deps import CurrentPrincipal, Principal, TenantSession
+from app.modules.connectors import tools as connector_tools
 from app.modules.organizations.models import ROLE_ORG_ADMIN
 
 router = APIRouter(prefix="/api/v1/agents", tags=["Agents"])
@@ -335,7 +336,7 @@ async def send_message(
     conversation_id: UUID, body: MessageIn, principal: CurrentPrincipal, session: TenantSession
 ) -> StreamingResponse:
     """Envoie un message et reçoit la réponse en flux (Server-Sent Events) : `agent` (agent
-    qui répond), `start`, `delta`, `fallback`, `done` ou `error`."""
+    qui répond), `start`, `tool` (outil consulté), `delta`, `fallback`, `done` ou `error`."""
     await ratelimit.hit(f"ai-chat:user:{principal.user_id}", 30, 60)
     conv = await conv_service.get_conversation(session, conversation_id)
     content = body.content.strip()
@@ -371,6 +372,8 @@ async def send_message(
         await conv_service.list_messages(session, conv.id), content
     )
 
+    tools = await connector_tools.for_user(session, principal.user_id, principal.org_id)
+
     # 3. Message de l'utilisateur enregistré avant la réponse
     session.add(
         Message(
@@ -392,8 +395,13 @@ async def send_message(
         conversation_id=conv.id,
         route=route,
         candidates=candidates,
-        system=service.system_prompt(agent, instructions.content if instructions else ""),
+        system=service.system_prompt(
+            agent,
+            instructions.content if instructions else "",
+            tools.prompt() if tools else None,
+        ),
         history=history,
+        tools=tools,
     )
     return StreamingResponse(
         conv_service.stream_answer(turn),

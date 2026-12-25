@@ -56,6 +56,7 @@ seulement dans le formulaire Render.
 
 - **Inviter quelqu'un** : service `aion` > « Environment » > modifie
   `AION_SIGNUP_ALLOWED_EMAILS`, puis « Save Changes » (le service redémarre).
+- **Connecter Google Agenda et Gmail** : suis [`connecter-google.md`](connecter-google.md).
 - **Changer de clé Anthropic** : même endroit, variable `AION_ANTHROPIC_API_KEY`.
 - **Mises à jour** : chaque fusion dans `main` redéploie automatiquement le service.
 - **Si le service ne démarre pas** : ouvre « Logs » et transmets les lignes qui contiennent

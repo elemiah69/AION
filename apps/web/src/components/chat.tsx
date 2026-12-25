@@ -77,6 +77,8 @@ export function Chat({ conversationId, initial }: { conversationId: string; init
         if (ev.event === "agent") {
           patchLast((b) => ({ ...b, agent: { name: ev.data.name, avatar: ev.data.avatar } }));
           setStatus(t("assistant.thinking", { agent: ev.data.name }));
+        } else if (ev.event === "tool") {
+          setStatus(t(ev.data.name === "consulter_agenda" ? "assistant.readingCalendar" : "assistant.readingMail"));
         } else if (ev.event === "delta") {
           patchLast((b) => ({ ...b, content: b.content + ev.data.text }));
         } else if (ev.event === "fallback") {

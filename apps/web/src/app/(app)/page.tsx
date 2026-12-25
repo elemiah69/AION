@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { formatDate, t } from "@aion/i18n";
+import { Agenda } from "@/components/agenda";
 import { requireMe, serverApi } from "@/lib/api";
 
 export const metadata = { title: t("nav.home") };
@@ -11,7 +13,12 @@ export const metadata = { title: t("nav.home") };
 export default async function Home() {
   const me = await requireMe("/");
   const api = await serverApi();
-  const [usageRes, agentsRes] = await Promise.all([api.GET("/api/v1/ai/usage"), api.GET("/api/v1/agents")]);
+  const [usageRes, agentsRes, googleRes] = await Promise.all([
+    api.GET("/api/v1/ai/usage"),
+    api.GET("/api/v1/agents"),
+    api.GET("/api/v1/connections/google"),
+  ]);
+  const connected = googleRes.data?.status === "active";
   const usage = usageRes.data;
   const activeAgents = (agentsRes.data ?? []).filter((a) => a.is_active).length;
   const money = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
@@ -40,17 +47,23 @@ export default async function Home() {
       <div className="grid grid-2">
         <section className="card stack">
           <h2>{t("home.briefing")}</h2>
-          <p className="empty">{t("home.briefingEmpty")}</p>
+          <p className="empty">{connected ? t("home.briefingAsk") : t("home.briefingEmpty")}</p>
           <div>
-            <Link href="/connexions" className="btn btn-primary">
-              {t("home.connectCta")}
+            <Link href={connected ? "/assistant" : "/connexions"} className="btn btn-primary">
+              {connected ? t("home.askCta") : t("home.connectCta")}
             </Link>
           </div>
         </section>
         <div className="stack">
           <section className="card">
             <h2>{t("home.agenda")}</h2>
-            <p className="empty">{t("home.agendaEmpty")}</p>
+            {connected && googleRes.data?.calendar ? (
+              <Suspense fallback={<p className="empty">{t("common.loading")}</p>}>
+                <Agenda days={1} empty={t("home.agendaFree")} />
+              </Suspense>
+            ) : (
+              <p className="empty">{t("home.agendaEmpty")}</p>
+            )}
           </section>
           <section className="card">
             <h2>{t("home.activity")}</h2>

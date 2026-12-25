@@ -13,8 +13,8 @@ Le dossier de conception (architecture, schéma de base, plan du MVP, coûts) es
 | 1. Fondations | Backend FastAPI, PostgreSQL avec RLS, migrations, authentification, MFA, audit, CI | Terminé |
 | 2. Interfaces de base | Web, mobile, design system, mot de passe oublié, connexion Google et Apple | Terminé |
 | 3. Passerelle IA | Fournisseurs IA côté serveur, quotas, coûts | Terminé |
-| 4. Agents et assistant | 12 agents, constructeur, discussion en flux, choix automatique | En cours de revue |
-| 5. Connecteurs et Google | OAuth, Google Agenda et Gmail en lecture | À venir |
+| 4. Agents et assistant | 12 agents, constructeur, discussion en flux, choix automatique | Terminé |
+| 5. Connecteurs et Google | OAuth, Google Agenda et Gmail en lecture | En cours de revue |
 
 Ce qui fonctionne et a été testé est listé dans [`docs/sprints/`](docs/sprints/), sprint par sprint.
 
