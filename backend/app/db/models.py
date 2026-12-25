@@ -11,6 +11,7 @@ from app.modules.auth.models import (
     User,
     UserProfile,
 )
+from app.modules.connectors.models import ConnectedAccount
 from app.modules.organizations.models import Organization, OrganizationMember, PlatformAdmin
 
 __all__ = [
@@ -23,6 +24,7 @@ __all__ = [
     "AiUsage",
     "AuditLog",
     "AuthIdentity",
+    "ConnectedAccount",
     "MfaFactor",
     "Organization",
     "OrganizationMember",

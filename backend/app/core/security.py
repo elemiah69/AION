@@ -62,6 +62,14 @@ def create_mfa_challenge(user_id: UUID) -> str:
     return _encode({"typ": "mfa", "sub": str(user_id)}, get_settings().mfa_challenge_ttl_seconds)
 
 
+def create_oauth_state(user_id: UUID, org_id: UUID, nonce: str, ttl_seconds: int) -> str:
+    """Paramètre `state` d'une connexion externe, lié à l'utilisateur qui l'a demandée."""
+    return _encode(
+        {"typ": "google_oauth", "sub": str(user_id), "org": str(org_id), "nonce": nonce},
+        ttl_seconds,
+    )
+
+
 def decode_token(token: str, expected_type: str) -> dict[str, Any]:
     settings = get_settings()
     try:

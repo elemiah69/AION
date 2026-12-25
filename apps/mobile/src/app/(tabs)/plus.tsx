@@ -8,8 +8,6 @@ import { useTheme } from "@/lib/theme";
 
 const LATER = [
   ["nav.automations", 6],
-  ["nav.connections", 5],
-  ["nav.calendar", 5],
   ["nav.documents", 7],
   ["nav.reports", 8],
 ] as const;
@@ -49,6 +47,9 @@ export default function More() {
         <Muted>{`${t("profile.timezone")} : ${me.timezone}`}</Muted>
         <Muted>{`${t("profile.mfa")} : ${me.mfa_enabled ? t("profile.mfaOn") : t("profile.mfaOff")}`}</Muted>
         <Button title={t("profile.save")} onPress={save} loading={saving} />
+      </Card>
+      <Card title={t("nav.connections")}>
+        <Muted>{t("connections.mobileHint")}</Muted>
       </Card>
       <Card title={t("soon.title")}>
         {LATER.map(([label, sprint]) => (

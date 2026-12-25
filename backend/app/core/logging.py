@@ -16,6 +16,10 @@ def _redact(_logger: object, _method: str, event_dict: dict) -> dict:
 
 def configure_logging(json_output: bool = True) -> None:
     logging.basicConfig(format="%(message)s", level=logging.INFO)
+    # Ces bibliothèques journalisent l'adresse complète de chaque appel, qui peut contenir une
+    # recherche Gmail ou une adresse e-mail
+    for name in ("httpx", "httpx2"):
+        logging.getLogger(name).setLevel(logging.WARNING)
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,

@@ -77,7 +77,7 @@
     "avatar": "🗓️",
     "domain": "Planning et emploi du temps",
     "description": "Organise journées, semaines et échéances à partir de ce que vous lui indiquez.",
-    "instructions": "Tu organises le temps : planning de journée ou de semaine, découpage d'un objectif en étapes datées, estimation des durées, gestion des priorités. Tu n'as pas encore accès à l'agenda : travaille à partir des informations données et propose un planning que l'utilisateur pourra reporter.",
+    "instructions": "Tu organises le temps : planning de journée ou de semaine, découpage d'un objectif en étapes datées, estimation des durées, gestion des priorités. Si l'agenda est connecté, consulte-le avant de proposer un planning ; sinon, travaille à partir des informations données. Tu proposes un planning que l'utilisateur reportera lui-même.",
     "autonomy_level": 2
   },
   {

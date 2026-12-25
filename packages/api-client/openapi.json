@@ -1426,7 +1426,7 @@
           "Assistant"
         ],
         "summary": "Send Message",
-        "description": "Envoie un message et reçoit la réponse en flux (Server-Sent Events) : `agent` (agent\nqui répond), `start`, `delta`, `fallback`, `done` ou `error`.",
+        "description": "Envoie un message et reçoit la réponse en flux (Server-Sent Events) : `agent` (agent\nqui répond), `start`, `tool` (outil consulté), `delta`, `fallback`, `done` ou `error`.",
         "operationId": "send_message_api_v1_conversations__conversation_id__messages_post",
         "security": [
           {
@@ -1475,6 +1475,173 @@
         }
       }
     },
+    "/api/v1/connections/google": {
+      "get": {
+        "tags": [
+          "Connexions"
+        ],
+        "summary": "Google Connection",
+        "operationId": "google_connection_api_v1_connections_google_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleConnectionOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Connexions"
+        ],
+        "summary": "Disconnect",
+        "operationId": "disconnect_api_v1_connections_google_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/connections/google/start": {
+      "post": {
+        "tags": [
+          "Connexions"
+        ],
+        "summary": "Start",
+        "description": "Adresse de la page d'autorisation de Google (lecture seule de l'agenda et des e-mails).",
+        "operationId": "start_api_v1_connections_google_start_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/connections/google/callback": {
+      "post": {
+        "tags": [
+          "Connexions"
+        ],
+        "summary": "Callback",
+        "operationId": "callback_api_v1_connections_google_callback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleCallbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleConnectionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/events": {
+      "get": {
+        "tags": [
+          "Connexions"
+        ],
+        "summary": "Calendar Events",
+        "description": "Rendez-vous d'aujourd'hui et des jours suivants, dans le fuseau de l'utilisateur.",
+        "operationId": "calendar_events_api_v1_calendar_events_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 31,
+              "minimum": 1,
+              "default": 7,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -1503,6 +1670,32 @@
   },
   "components": {
     "schemas": {
+      "AgendaOut": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "events",
+          "truncated"
+        ],
+        "title": "AgendaOut"
+      },
       "AgentCreate": {
         "properties": {
           "name": {
@@ -1965,6 +2158,19 @@
         ],
         "title": "AuditLogOut"
       },
+      "AuthorizationOut": {
+        "properties": {
+          "authorization_url": {
+            "type": "string",
+            "title": "Authorization Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "authorization_url"
+        ],
+        "title": "AuthorizationOut"
+      },
       "ChatIn": {
         "properties": {
           "messages": {
@@ -2230,6 +2436,129 @@
           "description"
         ],
         "title": "DraftIn"
+      },
+      "EventOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "all_day": {
+            "type": "boolean",
+            "title": "All Day"
+          },
+          "calendar": {
+            "type": "string",
+            "title": "Calendar"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "start",
+          "end",
+          "all_day",
+          "calendar",
+          "location",
+          "link"
+        ],
+        "title": "EventOut"
+      },
+      "GoogleCallbackIn": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "State"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "code"
+        ],
+        "title": "GoogleCallbackIn"
+      },
+      "GoogleConnectionOut": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "disconnected",
+              "active",
+              "expired"
+            ],
+            "title": "Status"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "calendar": {
+            "type": "boolean",
+            "title": "Calendar",
+            "default": false
+          },
+          "gmail": {
+            "type": "boolean",
+            "title": "Gmail",
+            "default": false
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configured",
+          "status"
+        ],
+        "title": "GoogleConnectionOut"
       },
       "HTTPValidationError": {
         "properties": {

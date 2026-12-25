@@ -64,3 +64,5 @@ export type Conversation = components["schemas"]["ConversationOut"];
 export type ConversationDetail = components["schemas"]["ConversationDetail"];
 export type ChatMessage = components["schemas"]["MessageOut"];
 export type AiModel = components["schemas"]["ModelOut"];
+export type GoogleConnection = components["schemas"]["GoogleConnectionOut"];
+export type CalendarEvent = components["schemas"]["EventOut"];

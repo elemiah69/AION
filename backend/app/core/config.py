@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     google_client_ids: str = ""
     apple_client_ids: str = ""
 
+    # Client OAuth Google (type « Application Web ») pour lire l'agenda et les e-mails.
+    # Vides : la page Connexions indique que Google n'est pas configuré.
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+
     # Clés des fournisseurs d'IA de la plateforme (serveur uniquement, jamais exposées).
     # Une organisation peut aussi enregistrer sa propre clé ; elle est alors prioritaire.
     anthropic_api_key: str = ""

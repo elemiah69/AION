@@ -14,6 +14,7 @@ from app.modules.agents.router import router as agents_router
 from app.modules.ai.router import router as ai_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
+from app.modules.connectors.router import router as connectors_router
 
 
 @asynccontextmanager
@@ -54,6 +55,7 @@ def create_app() -> FastAPI:
     app.include_router(ai_router)
     app.include_router(agents_router)
     app.include_router(conversations_router)
+    app.include_router(connectors_router)
 
     @app.get("/health", tags=["système"])
     async def health() -> dict[str, str]:
